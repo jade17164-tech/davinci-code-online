@@ -81,6 +81,7 @@ html:has(#rules-modal[open],#guide-stage:not([hidden])) { overflow:hidden }
   background:radial-gradient(ellipse,#0c563b,#082a20 65%,#130f08);
 }
 #guide-gl, #guide-labels { position:absolute; inset:0; width:100%; height:100% }
+#guide-stage:not(.paused) #guide-board.choosing #guide-gl { pointer-events:auto; touch-action:none }
 #guide-stage #guide-scene {
   position:absolute; top:60px; left:50%; transform:translateX(-50%); color:#ffebac; white-space:nowrap;
   background:#160f09db; border:1px solid #c39446; border-radius:24px; font-size:15px; padding:6px 16px;
@@ -92,8 +93,8 @@ html:has(#rules-modal[open],#guide-stage:not([hidden])) { overflow:hidden }
   box-shadow:none; cursor:pointer; -webkit-tap-highlight-color:transparent;
 }
 #guide-stage #dash-hello[hidden] { display:none }
-#guide-stage #dash-b3d-dl-black { transform:translate(-58%, -32%); }
-#guide-stage #dash-b3d-dl-white { transform:translate(-42%, -32%); }
+#guide-stage #dash-b3d-dl-black { transform:translate(-82%, -32%); }
+#guide-stage #dash-b3d-dl-white { transform:translate(-18%, -32%); }
 @media(max-width:400px), (max-height:400px) {
   #guide-labels .b3d-dl { font-size:11px; padding:2px 5px }
 }
@@ -123,10 +124,14 @@ html:has(#rules-modal[open],#guide-stage:not([hidden])) { overflow:hidden }
 #guide-flat:not([hidden]) {
   position:absolute; inset:10% 0 0; display:flex; flex-direction:column; align-items:center; justify-content:space-evenly;
 }
-#guide-flat span {
-  display:inline-grid; place-items:center; font:bold 28px Georgia; width:clamp(35px,10vw,60px); aspect-ratio:.76;
-  border-radius:6px; background:#fff6e4; color:#171410; margin:4px; box-shadow:0 4px #b69f78;
+#guide-flat > div { display:flex; align-items:center; gap:4px }
+#guide-flat span, #guide-stage #guide-flat button[data-slot] {
+  display:inline-grid; place-items:center; font:bold clamp(18px,4.7vh,28px) Georgia;
+  width:min(12vw,12vh,60px); min-width:0; min-height:0; padding:0; aspect-ratio:.76;
+  border-radius:6px; background:#fff6e4; color:#171410; margin:0; box-shadow:0 4px #b69f78;
 }
+#guide-stage #guide-flat button[data-slot] { color:#ffdc60; border:2px solid; background:#483a1f; box-shadow:none }
+#guide-stage:not(.paused,.complete) #guide-flat button { pointer-events:auto }
 #guide-flat .black { background:#151518; color:#fff; box-shadow:0 4px #000 }
 #guide-flat .revealed { transform:rotateX(46deg); transform-origin:bottom }
 #guide-flat .mark { outline:3px solid #ffdc60 }
