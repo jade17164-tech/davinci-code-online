@@ -60,7 +60,27 @@ html[data-bg] :is(#lobby-screen,#waiting-screen) {
 #confirm-modal #confirm-ok-btn { color:var(--ink); background:var(--accent); border-color:transparent }
 #confirm-modal button:focus-visible { outline:2px solid #fff4cc; outline-offset:3px }
 #confirm-modal button:active { transform:scale(.97) }
-@media (max-height:360px) {
+#confirm-modal .logout-dash, #confirm-modal.logout .confirm-symbol { display:none }
+#confirm-modal.logout {
+  padding-top:18px; border-color:#f5d68d66;
+  background:radial-gradient(ellipse 78% 72% at 50% 18%,#166858,#093d36 61%,#042b28);
+}
+#confirm-modal.logout .logout-dash {
+  position:relative; display:grid; place-items:center; height:112px; margin-bottom:10px;
+}
+.logout-dash::before {
+  content:""; position:absolute; inset:0; opacity:.55;
+  background:url(icons/lobby-dial.svg) center/contain no-repeat;
+}
+.logout-dash img { position:relative; filter:drop-shadow(0 6px 5px #00191499) }
+#confirm-modal.logout #confirm-ok-btn {
+  background:linear-gradient(170deg,#ffe7aa,#ffda88 62%,#fac66c);
+  box-shadow:inset 0 1px #fff4cc,0 3px #99652e;
+}
+#confirm-modal.logout #confirm-cancel-btn { background:#185249; box-shadow:0 3px #001d18 }
+#confirm-modal.logout button:active { transform:translateY(2px); box-shadow:none }
+@media (max-height:400px) {
+  #confirm-modal.logout .logout-dash { display:none }
   #confirm-modal { padding-block:16px }
   #confirm-modal .confirm-symbol { display:none }
   #confirm-modal-text { margin-block:6px 15px }

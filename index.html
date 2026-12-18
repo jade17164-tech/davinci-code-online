@@ -629,7 +629,7 @@ body.in-lobby .game-container { max-width: 440px; }
 </style>
 <link rel="stylesheet" href="guide.css?v=choices3">
 <link rel="stylesheet" href="login.css?v=06448d8">
-<link rel="stylesheet" href="rooms.css?v=7">
+<link rel="stylesheet" href="rooms.css?v=8">
 <link rel="stylesheet" href="desktop.css?v=1" media="(min-width:960px) and (min-height:501px)">
 <link rel="stylesheet" href="play.css?v=rack3">
 </head>
@@ -1043,6 +1043,9 @@ body.in-lobby .game-container { max-width: 440px; }
 
 <!-- 확인/취소 커스텀 모달 (방 폭파, 나가기, 강퇴 등) -->
 <dialog id="confirm-modal" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-text">
+  <div class="logout-dash" aria-hidden="true">
+    <img src="icons/joker-guide.png" width="94" height="94" alt="">
+  </div>
   <div class="confirm-symbol" aria-hidden="true">
     <svg class="room-icon" viewBox="0 0 24 24">
       <path class="confirm-exit" d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M10 12h12l-5-5m5 5-5 5"/>
@@ -1877,8 +1880,10 @@ document.getElementById('log-modal-close-btn').addEventListener('click', () => {
 });
 
 function showCustomConfirm(title, message, isDanger, onOkCallback) {
+  const logout = title === '로그아웃';
+  confirmDialog.classList.toggle('logout', logout);
   confirmDialog.classList.toggle('danger', isDanger);
-  document.getElementById('confirm-modal-title').textContent = title === '로그아웃' ? '로그아웃할까요?' : title;
+  document.getElementById('confirm-modal-title').textContent = logout ? '로그아웃할까요?' : title;
   document.getElementById('confirm-modal-text').textContent = message;
   document.getElementById('confirm-ok-btn').textContent = title;
   confirmCallback = onOkCallback;
