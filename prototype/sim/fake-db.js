@@ -14,9 +14,11 @@ export function update(r, upd) { return client.write({ kind: 'update', path: r.p
 export function remove(r) { return client.write({ kind: 'set', path: r.path, val: null }); }
 export function get(r) { return client.get(r.path).then(v => snap(r.path, v)); }
 export function onValue(r, cb) { return client.listen(r.path, v => cb(snap(r.path, v))); }
-export function push(r) {
+export function push(r, value) {
   const key = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  return { key, path: r.path + '/' + key };
+  const child = { key, path: r.path + '/' + key };
+  if (value !== undefined) return Object.assign(set(child, value).then(() => child), child);
+  return child;
 }
 export function onDisconnect() {
   const ok = () => Promise.resolve();

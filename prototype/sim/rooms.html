@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>다빈치 코드 · 로비와 대기실 미리보기</title>
+<style>
+* { box-sizing:border-box }
+body { margin:auto; background:#eaece6; color:#193d33; font:600 15px system-ui,sans-serif; text-align:center }
+nav { padding:12px 0; display:flex; justify-content:center; gap:8px; flex-wrap:wrap }
+a { color:inherit; padding:8px 12px; border-radius:32px; text-decoration:none }
+a[aria-current=true] { background:#163c34; color:white }
+main{margin:auto;overflow:hidden}iframe { display:block; transform-origin:0 0; border:0; border-radius:22px; box-shadow:0 6px 16px #13352936 }
+p { margin:12px 0; font-size:13px }
+@media(max-width:365px){nav{gap:2px}a{padding:8px}}
+</style>
+<nav><a href="#login">로그인</a><a href="#lobby">로비</a><a href="#create">방 만들기</a><a href="#waiting">대기실</a><a href="#team">팀전</a></nav>
+<nav id="devices"><a href="?device=desktop">PC</a><a href="?device=mobile">모바일</a></nav>
+<main><iframe title="가상 참가자와 보는 게임 화면"></iframe></main>
+<p>미리보기 전용 · 달빛 곰의 방 코드는 1720이에요.</p>
+<script type="module">
+const mobile=new URLSearchParams(location.search).get('device')==='mobile';
+const preview=document.querySelector('iframe');
+function fit(){
+  const w=mobile?Math.min(405,innerWidth):Math.max(1200,Math.min(innerWidth,1440));
+  const scale=Math.min(1,innerWidth/w);
+  const h=mobile?Math.max(570,Math.min(876,innerHeight-160)):Math.max(730,Math.min(950,(innerHeight-160)/scale));
+  Object.assign(preview.parentElement.style,{width:w*scale+'px',height:h*scale+'px'});
+  Object.assign(preview.style,{width:w+'px',height:h+'px',transform:'scale('+scale+')'});
+}
+fit();
+window.addEventListener('resize',fit);
+let html = await (await fetch('../../index.html',{cache:'no-store'})).text();
+for (const name of ['app','auth','database']) {
+  html = html.replaceAll('https://www.gstatic.com/firebasejs/10.8.0/firebase-'+name+'.js',
+    './prototype/sim/fake-'+(name==='database'?'db':name)+'.js?v=rooms1');
+}
+if (/gstatic\.com\/firebasejs|from\s+["']https?:/.test(html)) throw new Error('외부 모듈이 있어 중단합니다.');
+const names = ['여행하는 오징어','푸른 고양이','달빛 곰','바다 토끼','햇살 가득한 나무늘보','느긋한 거북이'];
+const users = Object.fromEntries(names.map((nickname,i)=>['u'+i,{nickname,username:'sim'+i,wins:12,totalGames:21}]));
+function room(ids,gameMode='solo',tileSetting='auto') {
+  const players = Object.fromEntries(ids.map((id,i)=>['p'+id,{name:names[id],accountId:'u'+id,team:i%2?'B':'A',isHost:!i}]));
+  return {players,hostId:'p'+ids[0],gameMode,tileSetting,gameState:'waiting',turnIndex:0,logMode:'beginner',
+    chats:Object.fromEntries(ids.slice(1,3).map((id,i)=>['m'+i,{sender:names[id],senderId:'p'+id,text:i?'네, 시작해요!':'다들 준비됐나요?',type:'all',time:i}]))};
+}
+let generation=0;
+async function load(){
+  // 이전 화면에서 늦게 도착한 채팅이나 입장 요청을 새 방과 분리한다.
+  const current=++generation;
+  const script=document.createElement('script');
+  script.src='server.js';
+  await new Promise(resolve=>{script.onload=resolve;document.head.append(script)});
+  script.remove();
+  if(current!==generation) return;
+  const view=location.hash.slice(1)||'lobby', team=view==='team';
+  document.querySelectorAll('nav:first-of-type a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+view));
+  document.querySelectorAll('#devices a').forEach(a=>{
+    a.hash=view;
+    a.setAttribute('aria-current',a.search===(mobile?'?device=mobile':'?device=desktop'));
+  });
+  const rooms={solo_auto_1720:room([2,1]),team_auto_2406:room([3,4,5],'team'),solo_4_8319:room([1],'solo','4')};
+  const key=team?'team_auto_2406':'solo_auto_1720';
+  const session={currentRoomKey:key,rawRoomCode:team?'2406':'1720',myPlayerId:'p0',myNickname:names[0],isHost:true,isSpectator:false,accountId:'u0'};
+  const resume=view==='waiting'||team;
+  if(resume) rooms[key]=team?room([0,1,2,3],'team'):room([0,1,2]);
+  window.__server.reset({users,rooms});
+  const head='<head><base href="'+new URL('../../',location.href).href+'">'+
+    '<script>window.__cfg={signedOut:'+(view==='login')+',uid:"u0",name:"여행하는 오징어"};'+
+    'function memory(seed){const m=new Map(Object.entries(seed));return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}}'+
+    'Object.defineProperty(window,"localStorage",{value:memory({davinci_guide_u0:"done",davinci_dash_mute:"yes"})});'+
+    'Object.defineProperty(window,"sessionStorage",{value:memory('+JSON.stringify(resume?{davinci_session:JSON.stringify(session)}:{})+')});<\/script>';
+  const frame=document.querySelector('iframe');
+  frame.onload=()=>{
+    if(view!=='create'||current!==generation) return;
+    const doc=frame.contentDocument;
+    const lobby=doc.getElementById('lobby-screen');
+    const open=()=>doc.getElementById('btn-open-create').click();
+    if (!lobby.classList.contains('hidden')) return open();
+    const observer=new MutationObserver(()=>{observer.disconnect();open()});
+    observer.observe(lobby,{attributes:true,attributeFilter:['class']});
+  };
+  frame.srcdoc=html.replace('<head>',()=>head).replaceAll('location.reload()', 'parent.returnToLobby()');
+}
+window.returnToLobby=()=>{if(location.hash==='#lobby') load(); else location.hash='lobby'};
+window.onhashchange=load;
+load();
+</script>
+</html>

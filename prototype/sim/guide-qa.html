@@ -24,7 +24,7 @@ function check(value, desc) {
   result.textContent += '통과 ' + (++count) + '  ' + desc + '\n';
 }
 async function until(test, desc) {
-  const deadline = Date.now() + 9000;
+  const deadline = Date.now() + 24000;
   while (!test()) {
     if (Date.now() > deadline) throw new Error(desc);
     await new Promise(r => setTimeout(r,50));
@@ -34,6 +34,7 @@ async function openGame(html, delayed, flat, signedOut = false) {
   window.__server.reset({users:{guideQA:{nickname:'대시',username:'qa',wins:0,totalGames:0}}});
   const head = '<head><base href="' + new URL('../../',location.href).href + '">' +
     '<script>window.__cfg={uid:"guideQA",name:"대시",signedOut:'+signedOut+'};' +
+    'window.Audio=class extends Audio { constructor(...args){super(...args); window.lastAudio=this;} };' +
     'window.addEventListener("error", e=>parent.recordError(e.message));' +
     'window.addEventListener("unhandledrejection", e=>parent.recordError(String(e.reason)));' +
     'Object.defineProperty(window,"localStorage",{value:parent.testStore});' +
@@ -92,26 +93,94 @@ button.onclick = async () => {
       await until(()=>find('#guide-step').textContent.endsWith(' '+n+' / 11') && find(selector), n+'단계 '+selector);
       find(selector).click();
     }
+    const audio = frame.contentWindow.lastAudio;
+    const voiceFile = () => audio.src.split('/').pop();
+    async function hear(file) {
+      await until(()=>voiceFile()===file && !audio.paused && !audio.muted && !audio.error &&
+        audio.currentTime > .05 && audio.duration > 0, file+' 음성 재생 실패');
+    }
+    await hear('help1.mp3');
+    check(find('#guide-stage').classList.contains('nudge') && find('#guide-line').textContent.includes('첫 장 받기'),
+      '기다리면 노란 도움말이 나오고 대시가 직접 읽음');
+    find('#guide-actions button:last-child').click();
+    await hear('help1.mp3');
+    check(voiceFile()==='help1.mp3','다시 듣기는 현재 보이는 힌트부터 재생');
     await step(1,'#guide-actions .primary');
     await step(2,'[data-slot="0"]');
+    find('#guide-voice').click();
+    await step(3,'#guide-actions button:nth-child(2)');
+    check(audio.muted && audio.paused && find('#guide-line').textContent.startsWith('10이 가장'),
+      '음성을 끄면 타일 순서 힌트는 글만 표시');
+    find('#guide-voice').click();
+    await hear('help2.mp3');
+    check(find('#guide-stage').classList.contains('speaking'),'음성을 켜면 현재 힌트를 처음부터 읽음');
     await step(3,'[data-slot="2"]');
     await step(4,'[data-slot="0"]');
+    check(voiceFile()==='jokerLeft.mp3','조커를 왼쪽에 놓으면 위치에 맞는 음성');
     await step(5,'#guide-flat [data-color="white"]');
     await step(6,'[data-slot="3"]');
     await step(7,'#guide-flat [data-target]');
     const key = n => find('#guide-guess button:nth-child('+(n+1)+')');
     key(3).click();
+    check(voiceFile()==='missWhite.mp3','오답으로 공개된 흰 8 안내 음성');
+    const exposed = () => find('#guide-flat > div:nth-child(4) .revealed.mark');
+    const otherRevealed = () => frame.contentDocument.querySelectorAll('#guide-flat > div:nth-child(2) .revealed').length;
+    check(exposed()?.textContent === '8' && exposed().classList.contains('white') &&
+      !otherRevealed() && find('#guide-guess').hidden,'오답이면 방금 뽑은 흰 8만 공개');
+    await new Promise(resolve=>setTimeout(resolve,1100));
+    check(find('#guide-scene').textContent.includes('상대 차례') && exposed(), '자동으로 넘어가지 않고 오답 결과 표시');
+    find('#guide-actions .primary').click();
+    check(!exposed() && !find('#guide-guess').hidden,'다시 추리하면 공개 전 상태로 복구');
     check(key(3).disabled && !key(4).disabled,'틀린 숫자를 제외하고 다시 도전');
     key(4).click();
     await step(8,'#guide-actions .primary');
+    check(voiceFile()==='opponent.mp3','상대 차례 안내 음성');
     await step(9,'#guide-flat [data-color="black"]');
     await step(10,'[data-slot="2"]');
     await step(11,'#guide-flat [data-target]');
+    await hear('ask6.mp3');
+    find('#guide-actions button:nth-child(2)').click();
+    await hear('hint6.mp3');
+    check(find('#guide-stage').classList.contains('nudge') && find('#guide-guess p').textContent.includes('검은 5'),
+      '숫자 선택 중에도 노란 추리 힌트를 읽음');
+    key(4).click();
+    check(exposed()?.textContent === '6' && exposed().classList.contains('black') &&
+      otherRevealed() === 2,'마지막 오답은 검은 6 공개, 상대 5는 비공개');
+    find('#guide-actions .primary').click();
+    key(0).click();
+    find('#guide-actions .primary').click();
+    check(key(0).disabled && key(4).disabled && !key(5).disabled, '반복 오답 후에도 틀린 선택지 기억');
     key(5).click();
-    check(find('#guide-stage').classList.contains('complete'),'직접 배치하고 추리해 11단계 완료');
+    check(voiceFile()==='risk.mp3','연속 추리 선택지 설명 음성');
+    check(otherRevealed() === 3 && find('#guide-actions .primary').textContent === '계속 추리','정답 뒤 계속 추리 또는 턴 넘기기 선택');
+    find('#guide-actions .primary').click();
+    find('#guide-flat [data-target]').click();
+    key(7).click();
+    check(exposed()?.textContent === '6' && otherRevealed() === 3,'연속 추리 실패 시 새로 뽑지 않고 같은 검은 6 공개');
+    find('#guide-actions .primary').click();
+    key(9).click();
+    find('#guide-actions .primary').click();
+    check(voiceFile()==='scene17.mp3' && find('#guide-line').textContent.includes('11로 확정'),'조커를 제외하고 11을 추리하는 설명');
+    find('#guide-flat [data-target]').click();
+    key(11).click();
+    check(voiceFile()==='win.mp3','승리 안내 음성');
+    check(find('#guide-stage').classList.contains('complete') && otherRevealed() === 5,'상대의 모든 타일이 공개되면 승리');
     find('#guide-actions button').click();
     check(find('#guide-step').textContent.includes('1 / 11'),'처음부터 다시 보기');
     find('#close-rules-btn').click();
+    const guide = frame.contentWindow.gameGuide;
+    const hint = () => frame.contentDocument.createElement('div');
+    guide.coach(hint(),12);
+    await hear('12.mp3');
+    const time = audio.currentTime;
+    guide.coach(hint(),12);
+    check(audio.currentTime >= time,'실전에서 같은 안내가 갱신돼도 처음부터 다시 읽지 않음');
+    guide.quiet();
+    check(audio.paused,'상대 차례에는 안내 중지');
+    guide.coach(hint(),12);
+    await hear('12.mp3');
+    check(!audio.paused,'다음 차례에 실전 힌트를 다시 읽음');
+    guide.endRound();
     saved.clear();
     await openGame(html,false,false);
     await until(()=>find('#rules-modal').open,'경험자 선택지 누락');

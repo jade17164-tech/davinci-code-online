@@ -325,43 +325,6 @@ body.board3d #other-players, body.board3d #my-section-container, body.board3d #d
   .badge-title-anim-shine, .badge-title-anim-pulse, .badge-title-anim-flicker, .badge-title-anim-holo { animation: none; }
 }
 
-.room-list {
-  max-height: 210px;
-  overflow-y: auto;
-  background: rgba(0,0,0,.28);
-  border: 2px solid var(--wood);
-  border-radius: 8px;
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  text-align: left;
-}
-.room-list::-webkit-scrollbar { width: 6px; }
-.room-list::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px; }
-.room-list::-webkit-scrollbar-thumb { background: var(--wood-light); border-radius: 4px; }
-.room-list-empty { color: #aaa; font-size: 12px; text-align: center; padding: 16px 4px; }
-
-.room-row {
-  background: rgba(255,255,255,.05);
-  border: 1px solid rgba(255,255,255,.08);
-  border-radius: 8px;
-  padding: 8px 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.room-row-info { flex: 1; min-width: 0; }
-.room-row-main { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-.room-code-tag { font-family: 'Baloo 2', sans-serif; font-weight: 800; font-size: 14px; color: var(--gold-light); }
-.room-tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 8px; background: rgba(255,255,255,.12); color: #ddd; white-space: nowrap; }
-.room-tag.room-state-waiting { background: rgba(31,122,69,.4); color: #8fecab; }
-.room-tag.room-state-playing { background: rgba(192,57,43,.35); color: #ffaba2; }
-.room-tag.room-state-full { background: rgba(212,175,55,.3); color: var(--gold-light); }
-.room-row-sub { font-size: 11px; color: #bbb; margin-top: 3px; }
-.btn-room-join { flex-shrink: 0; font-size: 11px; padding: 8px 12px; }
-
 .other-player-box { background: rgba(0,0,0,.3); padding: 10px; border-radius: 8px; margin-bottom: 8px; border: 2px solid var(--wood); transition: border-color .2s, box-shadow .2s; }
 .active-turn { border: 2px solid var(--gold) !important; box-shadow: 0 0 0 1px var(--gold), 0 0 16px rgba(212,175,55,0.5); animation: turnGlow 1.6s ease-in-out infinite; }
 @keyframes turnGlow {
@@ -585,42 +548,20 @@ body.in-game.board3d #btn-return-lobby { position: fixed; left: 50%; bottom: 70p
 /* ---- 로비 (A: 메인 메뉴형) ---- */
 body.in-lobby h1 { display: none; }
 body.in-lobby .game-container { max-width: 440px; }
-#lobby-screen { display: flex; flex-direction: column; min-height: calc(100dvh - 20px); padding: 14px 18px 22px; overflow: hidden; }
-#lobby-screen.hidden { display: none; }
 .lb-top { display: flex; align-items: center; gap: 8px; }
 .lb-prof { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 999px; cursor: pointer;
   background: rgba(0,0,0,.35); border: 1px solid rgba(240,215,140,.25); text-align: left; font-size: 14px; font-weight: 900; color: var(--gold-light); }
 .lb-prof:active { transform: scale(.97); }
-.lb-prof .lb-ava { flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, var(--gold), var(--wood-light)); color: var(--wood-dark); font-weight: 900; }
 .lb-prof .st { display: block; font-size: 11px; font-weight: 800; color: #c9b48f; }
 .lb-prof .st::after { content: ' ›'; color: var(--gold); }
 .lb-icon { flex-shrink: 0; width: 40px; height: 40px; margin: 0; padding: 0; border-radius: 12px; font-size: 18px; box-shadow: none;
   background: rgba(0,0,0,.35); border: 1px solid rgba(240,215,140,.25); color: var(--gold-light); }
-.lb-hero { position: relative; flex: 1; min-height: 190px; display: flex; align-items: center; justify-content: center; container-type: size; }
-/* 로고가 들어갈 자리가 낮으면(가로 화면) 떠 있는 타일을 양옆으로 비킨다 */
-@container (max-height: 300px) { .lb-tile { top: auto !important; bottom: auto !important; width: 38px !important; height: 54px !important; border-radius: 7px !important; font-size: 24px !important; } .lb-tile:nth-child(odd) { left: 3% !important; } .lb-tile:nth-child(even) { right: 3% !important; }
-  .lb-tile:nth-child(1), .lb-tile:nth-child(2) { top: 8% !important; } .lb-tile:nth-child(3), .lb-tile:nth-child(4) { bottom: 8% !important; } }
-.lb-logo { text-align: center; }
-.lb-logo .main { font: 900 38px 'Cinzel', serif; font-size: clamp(30px, min(15cqw, 25cqh), 72px); letter-spacing: 3px; line-height: 1;
-  background: linear-gradient(180deg, #fff6d0 0%, #f3d77a 38%, #b8862a 52%, #f6e3a1 70%, #a8781f 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 2px 0 #4a3206) drop-shadow(0 0 14px rgba(212,175,55,.45)); }
-.lb-logo .sub { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; padding-left: 12px; font: 900 14px 'Cinzel', serif; font-size: clamp(12px, min(5cqw, 7cqh), 24px); letter-spacing: 12px; color: var(--gold); }
-.lb-logo .sub::before, .lb-logo .sub::after { content: ''; width: clamp(30px, 16cqw, 90px); height: 2px; background: linear-gradient(90deg, transparent, var(--gold)); }
-.lb-logo .sub::after { transform: scaleX(-1); }
-.lb-logo .gem { display: block; width: 12px; height: 12px; margin: 14px auto 0; transform: rotate(45deg); background: var(--gold); box-shadow: 0 0 10px var(--gold); }
 .lb-swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .lb-swatches button { margin: 0; padding: 8px 4px 9px; border-radius: 14px; font-size: 12px; font-weight: 900; color: var(--gold-light); box-shadow: none;
   background: rgba(0,0,0,.28); border: 2px solid rgba(240,215,140,.18); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .lb-swatches button i { width: 100%; height: 44px; border-radius: 9px; border: 1px solid rgba(255,255,255,.2); }
 .lb-swatches button.on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(212,175,55,.35); }
-.lb-tile { position: absolute; display: flex; align-items: center; justify-content: center; width: 54px; height: 76px; border-radius: 10px;
-  font: 900 35px Georgia, serif; transform: rotate(var(--r)); animation: lbBob 3.2s ease-in-out infinite;
-  box-shadow: 0 4px 0 rgba(0,0,0,.45), 0 8px 14px rgba(0,0,0,.4); }
-.lb-tile.b { background: #1c1c20; color: #f6f0e2; border: 1px solid #444; }
-.lb-tile.w { background: #f6f0e2; color: #1c1c20; border: 1px solid #c9bd9c; }
-@keyframes lbBob { 50% { transform: translateY(-8px) rotate(var(--r)); } }
-.lb-menu { display: flex; flex-direction: column; gap: 12px; }
+#auth-screen .lb-menu { display:flex; flex-direction:column; }
 .lb-code4 { display: flex; gap: 10px; justify-content: center; flex: 1; }
 .lb-code4 input { width: 58px; height: 68px; margin: 0; padding: 0; border-radius: 14px; text-align: center; font: 900 32px Georgia, serif;
   color: var(--wood-dark); background: var(--parchment); border: 3px solid var(--wood-dark); box-shadow: inset 0 3px 6px rgba(0,0,0,.2);
@@ -643,57 +584,8 @@ body.in-lobby .game-container { max-width: 440px; }
 .lb-sheet h3 { margin: 0 0 4px; font-size: 18px; text-align: center; color: var(--gold-light); }
 .lb-grab { width: 44px; height: 5px; margin: 0 auto 10px; border-radius: 3px; background: #6b5a40; }
 .lb-label { margin: 12px 0 6px; font-size: 12px; font-weight: 900; color: #c9b48f; letter-spacing: .5px; }
-.lb-coderow { display: flex; gap: 10px; align-items: center; }
-.lb-dice { width: 54px; height: 54px; font-size: 26px; }
-.lb-chips { display: flex; gap: 6px; }
-.lb-chips button { flex: 1; min-width: 0; margin: 0; padding: 9px 4px; border-radius: 12px; font-size: 13px; font-weight: 900; line-height: 1.2; box-shadow: none;
-  background: rgba(0,0,0,.28); color: #c9b48f; border: 2px solid rgba(240,215,140,.18); }
-.lb-chips button small { display: block; font-size: 10px; font-weight: 700; opacity: .8; }
-.lb-chips button.on { background: linear-gradient(180deg, #ffe9a6, var(--gold)); color: var(--wood-dark); border-color: #fff3c4; box-shadow: 0 3px 0 #8a6a1a; }
 .lb-sheet .lb-check { margin-top: 12px; }
-/* 참가 창 안의 열린 방 목록 */
-.lb-label-row { display: flex; justify-content: space-between; margin-top: 18px; }
-.lb-label-row span:last-child { font-weight: 700; opacity: .7; }
-.lb-sheet .room-list { max-height: 34dvh; padding: 0; border: 0; background: none; }
-.lb-sheet .room-row { cursor: pointer; padding: 9px 10px; border-radius: 12px; background: rgba(0,0,0,.28); border: 2px solid rgba(240,215,140,.15); }
-.lb-sheet .room-row.sel { border-color: var(--gold); }
-.lb-sheet .room-code-tag { min-width: 58px; font: 900 18px Georgia, serif; letter-spacing: 2px; color: #f6d36b; }
 
-/* 대기실: 좌석 카드 */
-#waiting-screen { display: flex; flex-direction: column; gap: 10px; min-height: calc(100dvh - 20px); padding: 14px 16px 18px; }
-#waiting-screen.hidden { display: none; }
-.wr-exit { width: auto; padding: 0 12px; font-size: 13px; font-weight: 900; color: #fff; background: linear-gradient(180deg, #e0675a, #a3281c); border-color: #ffb3a8; }
-.wr-code { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; border-radius: 12px; background: rgba(0,0,0,.35); border: 1px solid rgba(240,215,140,.25); }
-.wr-code small { font-size: 11px; font-weight: 800; color: #c9b48f; }
-.wr-code b { font: 900 22px Georgia, serif; letter-spacing: 4px; color: #f6d36b; }
-.wr-code button { margin: 0; padding: 2px 8px; border: 0; border-radius: 8px; font-size: 12px; font-weight: 900; background: var(--gold); color: var(--wood-dark); box-shadow: none; text-shadow: none; }
-.wr-tags { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
-.wr-tags span { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 900; background: rgba(0,0,0,.3); border: 1px solid rgba(240,215,140,.25); color: #e8d6ae; }
-.wr-seats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.wr-seat { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 66px; padding: 10px 8px; border-radius: 14px; text-align: left;
-  background: linear-gradient(180deg, rgba(43,24,16,.85), rgba(28,15,8,.9)); border: 2px solid rgba(240,215,140,.25); }
-.wr-seat.me { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(212,175,55,.3); }
-.wr-seat.A { border-color: #4f8fd6; } .wr-seat.B { border-color: #d65a4f; }
-.wr-seat.empty { justify-content: center; border-style: dashed; background: rgba(0,0,0,.18); color: rgba(240,215,140,.45); font-size: 13px; font-weight: 900; }
-.wr-head { text-align: center; padding: 2px; border-radius: 8px; font-size: 13px; font-weight: 900; }
-.wr-head.A { background: rgba(79,143,214,.25); color: #9cc4f0; } .wr-head.B { background: rgba(214,90,79,.25); color: #f0a59c; }
-.wr-ava { position: relative; flex-shrink: 0; width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  font-size: 17px; font-weight: 900; background: linear-gradient(135deg, var(--gold), #8a5a2e); color: var(--wood-dark); border: 2px solid #fff3c4; }
-.wr-ava .crown { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); font-size: 15px; }
-.wr-who { min-width: 0; }
-.wr-nm { font-size: 14px; font-weight: 900; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.wr-nm small { color: var(--gold); }
-.wr-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin-top: 2px; font-size: 11px; color: #d9c98f; }
-.wr-seat .btn-kick { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; margin: 0; padding: 0; border-radius: 50%; font-size: 11px; line-height: 1; }
-.wr-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
-.wr-specs { text-align: center; font-size: 12px; color: #c9b48f; }
-.wr-small { display: flex; gap: 8px; } .wr-small > * { flex: 1; }
-.wr-small button { width: 100%; margin: 0; padding: 9px; border-radius: 12px; font-size: 13px; font-weight: 900; }
-.wr-wait { text-align: center; padding: 14px; border-radius: 16px; background: rgba(0,0,0,.3); border: 1px dashed rgba(240,215,140,.3); font-weight: 900; color: #e8d6ae; }
-.wr-wait i { font-style: normal; animation: wrBlink 1.4s infinite; } @keyframes wrBlink { 50% { opacity: .3; } }
-#waiting-screen .chat-container { margin-top: 0; background: rgba(20,12,6,.6); border: 1px solid rgba(240,215,140,.2); border-radius: 14px; box-shadow: none; }
-#waiting-screen .chat-messages { min-height: 60px; max-height: 110px; }
-#waiting-screen .chat-msg { background: rgba(255,255,255,.08); color: #eadfc6; }
 .lb-tabs { display: flex; gap: 4px; margin-bottom: 12px; padding: 4px; border-radius: 14px; background: rgba(0,0,0,.35); }
 .lb-tabs button { flex: 1; margin: 0; padding: 9px; border: 0; border-radius: 10px; background: none; box-shadow: none; font-size: 15px; font-weight: 900; color: #c9b48f; }
 .lb-tabs button.on { background: var(--gold); color: var(--wood-dark); text-shadow: none; }
@@ -731,42 +623,14 @@ body.in-lobby .game-container { max-width: 440px; }
   /* 로그인·로비·대기실도 가로에서 스크롤 없이 한 화면에: 왼쪽 로고(자리), 오른쪽 버튼 */
   body.in-lobby { padding: 6px 10px; }
   body.in-lobby .game-container { max-width: 860px; min-height: 0; }
-  #lobby-screen, #waiting-screen { height: calc(100dvh - 12px); min-height: 0; margin: 0; padding: 10px 16px; gap: 8px 18px;
-    display: grid; grid-template-columns: 1.15fr 1fr; align-content: stretch; }
-  #lobby-screen.hidden, #waiting-screen.hidden { display: none; }
-  #lobby-screen { grid-template-areas: "top top" "hero menu"; grid-template-rows: auto 1fr; }
-  #lobby-screen .lb-hero { grid-area: hero; min-height: 0; }
-  #lobby-screen .lb-menu { grid-area: menu; align-self: center; }
-  #lobby-screen .lb-top { grid-area: top; }
-  #waiting-screen { grid-template-areas: "top top" "tags side" "seats side"; grid-template-rows: auto auto 1fr; }
-  #waiting-screen .lb-top { grid-area: top; }
-  #waiting-screen .wr-tags { grid-area: tags; }
-  #waiting-screen .wr-seats { grid-area: seats; align-content: start; overflow-y: auto; min-height: 0; }
-  #waiting-screen .wr-seat { min-height: 54px; padding: 6px 8px; }
-  #waiting-screen .wr-bottom { grid-area: side; margin-top: 0; min-height: 0; gap: 8px; }
-  #waiting-screen .lb-big { padding: 11px; }
-  #waiting-screen .wr-wait { padding: 10px; }
-  #waiting-screen .chat-container { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  #waiting-screen .chat-messages { flex: 1; min-height: 40px; max-height: none; }
-  #waiting-screen .chat-input-row input { padding: 8px 10px; } #waiting-screen .chat-input-row button { white-space: nowrap; padding: 8px 12px; }
   .lb-sheet { width: min(640px, 100%); max-height: 96dvh; padding: 8px 18px 12px; }
   .lb-sheet .lb-grab { display: none; }
-  /* 방 만들기: 왼쪽 코드·모드, 오른쪽 시작 타일·기록, 맨 아래 관전 체크와 만들기 버튼 */
-  #create-sheet { display: grid; grid-template-columns: 1fr 1.2fr; column-gap: 18px; align-items: start; }
-  #create-sheet > h3 { grid-column: 1 / -1; }
-  /* 자식 순서: 1 손잡이(숨김) 2 제목 3~6 코드·모드 7~10 시작 타일·기록 */
-  #create-sheet > :nth-child(3) { grid-area: 2 / 1; } #create-sheet > :nth-child(4) { grid-area: 3 / 1; } #create-sheet > :nth-child(5) { grid-area: 4 / 1; } #create-sheet > :nth-child(6) { grid-area: 5 / 1; }
-  #create-sheet > :nth-child(7) { grid-area: 2 / 2; } #create-sheet > :nth-child(8) { grid-area: 3 / 2; } #create-sheet > :nth-child(9) { grid-area: 4 / 2; } #create-sheet > :nth-child(10) { grid-area: 5 / 2; }
-  #create-sheet > .lb-check { grid-area: 6 / 1; align-self: center; } #create-sheet > #btn-create-room { grid-area: 6 / 2; }
-  /* 방 참가: 왼쪽 코드·참가 버튼, 오른쪽 열린 방 목록. 자식 순서: 1 손잡이 2 제목 3 라벨 4 코드칸 5 숨은 값 6 관전 7 버튼 8 라벨 9 목록 */
-  #join-sheet { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto auto 1fr; column-gap: 18px; align-items: start; }
-  #join-sheet > h3 { grid-column: 1 / -1; }
-  #join-sheet > :nth-child(3) { grid-area: 2 / 1; } #join-sheet > :nth-child(4) { grid-area: 3 / 1; } #join-sheet > :nth-child(6) { grid-area: 4 / 1; } #join-sheet > :nth-child(7) { grid-area: 5 / 1; }
-  #join-sheet > :nth-child(8) { grid-area: 2 / 2; margin-top: 0; } #join-sheet > :nth-child(9) { grid-area: 3 / 2 / 6 / 3; max-height: 62dvh; }
 }
 </style>
-<link rel="stylesheet" href="guide.css?v=06448d8">
+<link rel="stylesheet" href="guide.css?v=hint2">
 <link rel="stylesheet" href="login.css?v=06448d8">
+<link rel="stylesheet" href="rooms.css?v=5">
+<link rel="stylesheet" href="desktop.css?v=1" media="(min-width:960px) and (min-height:501px)">
 </head>
 <body>
 <script>try { const bg = localStorage.getItem('davinci_bg'); if (bg) document.documentElement.dataset.bg = bg; } catch (e) {}</script>
@@ -839,20 +703,34 @@ body.in-lobby .game-container { max-width: 440px; }
   <div id="lobby-screen" class="card hidden">
     <div class="lb-top">
       <div id="account-bar" class="lb-prof" role="button" tabindex="0" aria-label="내 프로필 보기"></div>
-      <button id="btn-open-settings" class="lb-icon" title="설정" aria-label="설정">⚙</button>
-      <button id="open-rules-lobby" class="lb-icon" title="게임 방법" aria-label="게임 방법">?</button>
-      <button id="btn-logout" class="lb-icon" title="로그아웃" aria-label="로그아웃">⎋</button>
+      <button id="open-rules-lobby" class="lb-icon" title="게임 방법" aria-label="게임 방법"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.1"/></svg></button>
+      <button id="btn-open-settings" class="lb-icon" title="설정" aria-label="설정"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3V1m0 22v-2M3 12H1m22 0h-2M6 6 4 4m16 16-2-2M6 18l-2 2M20 4l-2 2M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0"/></svg></button>
+      <button id="btn-logout" class="lb-icon" title="로그아웃" aria-label="로그아웃"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h13l-5-5m5 5-5 5"/></svg></button>
     </div>
-    <div class="lb-hero" aria-hidden="true">
-      <span class="lb-tile b" style="left:8%;top:12%;--r:-12deg">7</span>
-      <span class="lb-tile w" style="right:10%;top:6%;--r:10deg;animation-delay:-1s">3</span>
-      <span class="lb-tile w" style="left:14%;bottom:4%;--r:8deg;animation-delay:-2s">-</span>
-      <span class="lb-tile b" style="right:12%;bottom:8%;--r:-8deg;animation-delay:-.5s">11</span>
-      <div class="lb-logo"><div class="main">DA VINCI</div><div class="sub">CODE</div><span class="gem"></span></div>
+    <div class="lb-hero">
+      <div class="lb-brand">
+        <h2>다빈치 코드<small>Da Vinci Code</small></h2>
+        <button id="practice-lobby" type="button">
+          <img src="icons/joker-guide.png" alt="대시">
+          <span>튜토리얼<svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
+        </button>
+      </div>
+      <div class="room-stage">
+        <div class="room-dial"></div>
+        <div class="room-trio"><span>4</span><button class="room-mystery" data-number="5" aria-label="숨은 숫자 보기" aria-pressed="false">?</button><span>6</span></div>
+      </div>
     </div>
     <div class="lb-menu">
-      <button id="btn-open-join" class="lb-big green">방 참가하기<small>코드를 넣거나 열린 방에서 골라요</small></button>
-      <button id="btn-open-create" class="lb-big gold">방 만들기</button>
+      <div class="room-actions">
+        <button id="btn-open-join" class="room-secondary" aria-label="방 참가 코드 입력"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 10a6 6 0 1 1 4 4l-2 2H9v3H6v3H2v-4Z"/><circle cx="16" cy="8" r="1"/></svg> 코드 입력</button>
+        <button id="btn-open-create" class="room-primary"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg> 방 만들기</button>
+      </div>
+      <section class="open-rooms" aria-labelledby="open-heading">
+        <header><h3 id="open-heading">열린 방 <span id="room-count"></span></h3>
+          <button id="refresh-rooms" aria-label="목록 새로고침"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
+        </header>
+        <div id="room-list"><div class="room-list-empty">방을 찾고 있어요…</div></div>
+      </section>
     </div>
 
     <!-- 설정: 배경색. 기기마다 따로 저장된다 -->
@@ -879,40 +757,60 @@ body.in-lobby .game-container { max-width: 440px; }
       <input type="hidden" id="room-input">
       <label class="lb-check"><input type="checkbox" id="spectator-mode-checkbox"> 관전으로 참가</label>
       <button id="btn-join-room" class="lb-big green" style="margin-top:12px;">참가하기</button>
-      <div class="lb-label lb-label-row"><span>열린 방</span><span>누르면 앞 두 자리가 채워져요</span></div>
-      <div id="room-list" class="room-list"><div class="room-list-empty">방 목록을 불러오는 중...</div></div>
     </div>
 
     <!-- 방 만들기: 아래에서 올라오는 설정 창. 칩은 숨겨 둔 select의 값을 바꾼다 -->
     <div id="create-dim" class="lb-dim"></div>
-    <div id="create-sheet" class="lb-sheet" role="dialog" aria-label="새 방 만들기">
-      <div class="lb-grab"></div>
-      <h3>새 방 만들기</h3>
-      <div class="lb-label">방 코드 · 친구에게 알려 줄 번호</div>
-      <div class="lb-coderow">
+    <div id="create-sheet" class="lb-sheet" role="dialog" aria-modal="true" aria-labelledby="create-title">
+      <header class="create-header">
+        <h3 id="create-title" tabindex="-1">새 방 만들기</h3>
+        <button id="close-create" type="button" aria-label="닫기">
+          <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+      </header>
+      <section class="create-code" aria-label="방 코드">
+        <div>
+          <strong>방 코드</strong>
+          <button id="btn-dice" type="button" aria-label="방 코드 다시 뽑기">
+            <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8 8 0 0 1 13-4l3 3m0-5v5h-5m5 5A8 8 0 0 1 7 18l-3-3m0 5v-5h5"/></svg>다시 뽑기
+          </button>
+        </div>
         <div class="lb-code4" data-target="create-room-input" data-label="새 방 코드"></div>
         <input type="hidden" id="create-room-input">
-        <button id="btn-dice" type="button" class="lb-icon lb-dice" title="아무 번호나" aria-label="아무 번호나 넣기">🎲</button>
-      </div>
-      <div class="lb-label">게임 모드</div>
-      <div class="lb-chips" data-for="game-mode-select">
-        <button type="button" data-value="solo">개인전<small>2~6인</small></button>
-        <button type="button" data-value="team">2:2 팀전<small>4인</small></button>
-      </div>
-      <div class="lb-label">시작 타일</div>
-      <div class="lb-chips" data-for="tile-count-select">
-        <button type="button" data-value="auto">자동<small>4인↓ 4장 · 5인↑ 3장</small></button>
-        <button type="button" data-value="3">3장</button>
-        <button type="button" data-value="4">4장</button>
-        <button type="button" data-value="5">5장<small>최대 5인</small></button>
-      </div>
-      <div class="lb-label">기록 보기</div>
-      <div class="lb-chips" data-for="difficulty-select">
-        <button type="button" data-value="default">기본<small>알림창</small></button>
-        <button type="button" data-value="beginner">초보자<small>목록으로 쌓기</small></button>
-      </div>
-      <label class="lb-check"><input type="checkbox" id="create-spectate"> 나는 관전만 하기</label>
-      <button id="btn-create-room" class="lb-big gold" style="margin-top:12px;">방 만들기</button>
+      </section>
+      <section class="create-mode">
+        <h4 id="mode-title">게임 모드</h4>
+        <div class="lb-chips" data-for="game-mode-select" role="group" aria-labelledby="mode-title">
+          <button type="button" data-value="solo">
+            <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-1a8 7 0 0 1 16 0v1"/></svg>
+            <span>개인전<small id="solo-limit">2~6명</small></span>
+          </button>
+          <button type="button" data-value="team">
+            <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.7"/><path d="M2 20a7 7 0 0 1 14 0M15 4a3.5 3.5 0 0 1 0 7m2 3q5 1 5 6"/></svg>
+            <span>2:2 팀전<small>4명</small></span>
+          </button>
+        </div>
+      </section>
+      <section class="create-tiles">
+        <h4 id="tiles-title">시작 타일 <small id="tile-summary" aria-live="polite"></small></h4>
+        <div class="lb-chips" data-for="tile-count-select" role="group" aria-labelledby="tiles-title">
+          <button type="button" data-value="auto">자동</button>
+          <button type="button" data-value="3">3장</button>
+          <button type="button" data-value="4">4장</button>
+          <button type="button" data-value="5">5장</button>
+        </div>
+      </section>
+      <label class="create-switch create-log">
+        <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 5-2 6-2 8h16c0-2-2-3-2-8M10 20q2 2 4 0"/></svg>
+        <span><strong id="log-title">게임 기록 알림창</strong><small id="log-help">꺼도 기록은 목록에 남아요.</small></span>
+        <input type="checkbox" role="switch" id="create-log-popup" aria-labelledby="log-title" aria-describedby="log-help" checked>
+      </label>
+      <label class="create-switch create-watch">
+        <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0-10 16-20 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>
+        관전으로 시작
+        <input type="checkbox" role="switch" id="create-spectate">
+      </label>
+      <button id="btn-create-room" type="button">방 만들기</button>
       <select id="game-mode-select" hidden>
         <option value="solo">개인전 (2~6인)</option>
         <option value="team">2:2 팀전 (4인 전용)</option>
@@ -923,41 +821,52 @@ body.in-lobby .game-container { max-width: 440px; }
         <option value="4">무조건 4장씩 시작</option>
         <option value="5">무조건 5장씩 시작</option>
       </select>
-      <select id="difficulty-select" hidden>
-        <option value="default">기본 모드 (로그를 모달 알림으로만 표시)</option>
-        <option value="beginner">초보자 모드 (로그 기록이 목록으로 누적 표시)</option>
-      </select>
     </div>
   </div>
 
   <!-- 2. 대기실 화면 -->
   <div id="waiting-screen" class="card hidden">
     <div class="lb-top">
-      <button id="reset-waiting-btn" class="lb-icon wr-exit">나가기</button>
-      <div class="wr-code"><small>방 코드</small><b id="waiting-room-code">-</b><button id="btn-copy-code" type="button">복사</button></div>
-      <button id="open-rules-waiting" class="lb-icon" title="게임 방법" aria-label="게임 방법">?</button>
+      <button id="reset-waiting-btn" class="lb-icon" aria-label="나가기"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h13l-5-5m5 5-5 5"/></svg></button>
+      <strong>대기실</strong>
+      <button id="open-rules-waiting" class="lb-icon" aria-label="게임 방법"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.1"/></svg></button>
     </div>
-    <div class="wr-tags"><span id="room-mode-info"></span><span id="room-tile-info"></span></div>
-    <div id="waiting-player-list" class="wr-seats"></div>
+    <div class="wr-info">
+      <div class="wr-code"><small>방 코드</small><b id="waiting-room-code">-</b>
+        <button id="btn-copy-code" type="button"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 8h11v13H9ZM5 16H3V3h12v1"/></svg> <span role="status">복사</span></button>
+      </div>
+      <div class="wr-tags"><span id="room-mode-info"></span> · <span id="room-tile-info"></span> · <b id="room-occupancy"></b></div>
+    </div>
+    <div class="wr-ring">
+      <div class="wr-table">
+        <div class="room-wood"></div><div class="room-dial"></div>
+        <div class="room-trio"><span>6</span><button class="room-mystery" data-number="7" aria-label="숨은 숫자 보기" aria-pressed="false">?</button><span>8</span></div>
+        <div id="waiting-player-list"></div>
+      </div>
+    </div>
     <div class="wr-bottom">
       <div id="spectator-list-container" class="wr-specs hidden">관전 · <span id="waiting-spectator-list"></span></div>
-      <div class="wr-small">
-        <div id="team-change-box" class="hidden"><button id="btn-switch-team">팀 바꾸기</button></div>
-        <button id="btn-toggle-spectator">관전으로 바꾸기</button>
+      <div class="chat-container">
+        <h3 class="desktop-chat-title" hidden>
+          <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M7 11h.1m4.9 0h.1m4.9 0h.1"/></svg>
+          대기실 채팅
+        </h3>
+        <div id="waiting-chat-tabs" class="chat-tab-group hidden">
+          <button class="chat-tab active" data-target="all">전체 채팅</button>
+          <button class="chat-tab" data-target="team">팀 채팅</button>
+        </div>
+        <div id="chat-messages-waiting" class="chat-messages"></div>
+        <div class="chat-input-row">
+          <input type="text" id="chat-input-waiting" placeholder="메시지 입력" aria-label="대기실 메시지" maxlength="50">
+          <button id="chat-send-waiting" aria-label="전송"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10l18-7-7 18-3-8ZM11 13 21 3"/></svg></button>
+        </div>
       </div>
-      <button id="start-game-btn" class="lb-big gold hidden">게임 시작</button>
-      <div id="waiting-for-host" class="wr-wait hidden">방장이 시작하길 기다리는 중<i>…</i></div>
-    <div class="chat-container">
-      <div id="waiting-chat-tabs" class="chat-tab-group hidden">
-        <button class="chat-tab active" data-target="all">전체 채팅</button>
-        <button class="chat-tab" data-target="team">팀 채팅</button>
+      <div class="room-actions">
+        <div id="team-change-box" class="hidden"><button id="btn-switch-team" class="room-secondary">팀 바꾸기</button></div>
+        <button id="btn-toggle-spectator" class="room-secondary"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0-10 16-20 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg> <span>관전</span></button>
+        <button id="start-game-btn" class="room-primary hidden"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></svg> <span>게임 시작</span></button>
+        <div id="waiting-for-host" class="wr-wait hidden">방장을 기다리고 있어요…</div>
       </div>
-      <div id="chat-messages-waiting" class="chat-messages"></div>
-      <div class="chat-input-row">
-        <input type="text" id="chat-input-waiting" placeholder="대화 입력..." maxlength="50">
-        <button id="chat-send-waiting">전송</button>
-      </div>
-    </div>
     </div>
   </div>
 
@@ -1068,7 +977,7 @@ body.in-lobby .game-container { max-width: 440px; }
   </div>
 </dialog>
 
-<section id="guide-stage" aria-label="대시와 함께하는 연습 대국" hidden>
+<section id="guide-stage" aria-label="대시와 함께하는 튜토리얼" hidden>
   <div id="guide-board" hidden>
     <canvas id="guide-gl"></canvas>
     <div id="guide-labels"></div>
@@ -1136,8 +1045,8 @@ body.in-lobby .game-container { max-width: 440px; }
 
 <script src="vendor/three.r128.min.js"></script>
 <script src="vendor/GLTFLoader.js"></script>
-<script src="dash.js?v=06448d8"></script>
-<script src="guide.js?v=06448d8"></script>
+<script src="dash.js?v=joker2"></script>
+<script src="guide.js?v=hint-voice2"></script>
 <script src="board3d.js?v=guide1"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
@@ -1190,19 +1099,14 @@ let activeChatTab = 'all';
 let currentGuessTarget = { pid: null, idx: null };
 let confirmCallback = null;
 
-// 난이도(로그 표시 방식) 설정: 기본 모드는 모달 알림, 초보자 모드는 누적 기록 목록
-let logMode = localStorage.getItem('davinci_log_mode') || 'default';
+// 두 모드 모두 목록에 기록한다. 기존 방과 저장된 설정의 모드 이름을 유지한다.
+const logPopup = document.getElementById('create-log-popup');
+const selectedLogMode = () => logPopup.checked ? 'default' : 'beginner';
+logPopup.checked = localStorage.getItem('davinci_log_mode') !== 'beginner';
+logPopup.addEventListener('change', () => localStorage.setItem('davinci_log_mode', selectedLogMode()));
+let logMode = selectedLogMode();
 let lastSeenLog = null;
 let logHistoryList = [];
-
-const difficultySelect = document.getElementById('difficulty-select');
-if (difficultySelect) {
-  difficultySelect.value = logMode;
-  difficultySelect.addEventListener('change', (e) => {
-    logMode = e.target.value;
-    localStorage.setItem('davinci_log_mode', logMode);
-  });
-}
 
 // 닉네임 자동 추천: "~하는" 수식어 30개 + 동물 이름 30개를 조합해서 세션마다 하나로 고정 추천
 const NICKNAME_ADJECTIVES = [
@@ -1610,8 +1514,8 @@ function updateAccountBar() {
   const prof = (myAccountId && profileCache[myAccountId]) || myProfile;
   if (!prof) { bar.innerHTML = ''; return; }
   // 닉네임은 사용자가 정한 값이라 textContent로, 칭호 배지만 HTML로 넣는다
-  bar.innerHTML = `<span class="lb-ava"></span><span><span class="nm"></span> ${titleBadgeHtml(prof.equippedTitle)}<span class="st">승 ${Number(prof.wins) || 0} · ${Number(prof.totalGames) || 0}판</span></span>`;
-  bar.querySelector('.lb-ava').textContent = (prof.nickname || '?').slice(0, 1);
+  bar.innerHTML = `<span class="lb-ava"></span><span><span class="nm"></span> ${titleBadgeHtml(prof.equippedTitle)}<span class="st">${Number(prof.wins) || 0}승 · ${Number(prof.totalGames) || 0}판</span></span>`;
+  bar.querySelector('.lb-ava').innerHTML = roomFace(prof.nickname);
   bar.querySelector('.nm').textContent = prof.nickname || '';
 }
 
@@ -1786,75 +1690,101 @@ function maskRoomCode(code) {
   return code.slice(0, 2) + '••';
 }
 
-function renderRoomList(allRooms) {
-  const listEl = document.getElementById('room-list');
-  if (!listEl) return;
-
-  const keys = Object.keys(allRooms);
-  if (keys.length === 0) {
-    listEl.innerHTML = '<div class="room-list-empty">지금 열린 방이 없어요. 코드를 받았다면 위에 넣으세요.</div>';
-    return;
-  }
-
-  keys.sort();
-  // 목록 렌더링에 쓰인 실제 방 키를 인덱스로만 기억해둔다 (전체 방 코드는 onclick 속성에 절대 노출하지 않기 위함)
-  currentRoomListKeys = keys;
-
-  listEl.innerHTML = keys.map((key, idx) => {
-    const room = allRooms[key];
-    if (!room) return '';
-
-    const parts = key.split('_');
-    const gameMode = parts[0];
-    const tileSetting = parts[1];
-    const roomCode = parts.slice(2).join('_');
-    if (!roomCode) return '';
-
-    const playerCount = Object.keys(room.players || {}).length;
-    const spectatorCount = Object.keys(room.spectators || {}).length;
-    const maxPlayers = roomCapacity(room);
-    const isPlaying = room.gameState === 'playing';
-    const isFull = !isPlaying && playerCount >= maxPlayers;
-
-    const modeLabel = gameMode === 'team' ? '2:2 팀전' : '개인전';
-    let tileLabel = '자동';
-    if (tileSetting === '3') tileLabel = '3장';
-    else if (tileSetting === '4') tileLabel = '4장';
-    else if (tileSetting === '5') tileLabel = '5장';
-
-    const stateClass = isPlaying ? 'room-state-playing' : (isFull ? 'room-state-full' : 'room-state-waiting');
-    const stateLabel = isPlaying ? '게임중' : (isFull ? '가득참' : '대기중');
-    return `
-      <div class="room-row" role="button" tabindex="0" data-idx="${idx}" onclick="window.requestJoinFromList(${idx})">
-        <span class="room-code-tag">${maskRoomCode(roomCode)}</span>
-        <div class="room-row-info">
-          <div class="room-row-main"><span class="room-tag">${modeLabel}</span><span class="room-tag">타일 ${tileLabel}</span></div>
-          <div class="room-row-sub">인원 ${playerCount}/${maxPlayers}${spectatorCount > 0 ? ` · 관전 ${spectatorCount}` : ''}</div>
-        </div>
-        <span class="room-tag ${stateClass}">${isPlaying ? '게임중 · 관전' : stateLabel}</span>
-      </div>
-    `;
-  }).join('');
+// 이름마다 같은 그림을 보여 준다. 나머지 닉네임도 기기마다 같은 그림을 고른다.
+const roomFaces = [
+  ['오징어', '#e3ddff', 'M20 2Q8 6 7 22l-3 5 4 1q0 13 5 4 4 9 7 0 4 9 7 0 6 8 5-4l4-1-3-5Q32 6 20 2'],
+  ['고양이', '#bbfae4', 'M5 5l10 6h10l10-6 1 20q-1 11-16 11T4 25Z'],
+  ['곰', '#ffe7b6', 'M6 17a6 6 0 1 1 9-8h10a6 6 0 1 1 9 8Q41 36 20 36T6 17'],
+  ['토끼', '#ffe5ed', 'M9 15C-1 -1 13 -6 17 12Q20 11 23 12C27 -6 41 -1 31 15C44 36 -4 36 9 15Z']
+];
+function roomFace(nickname) {
+  const name = String(nickname || '');
+  const hash = Array.from(name).reduce((n, ch) => n + ch.codePointAt(0), 0);
+  const [animal, color, path] = roomFaces.find(([label]) => name.includes(label)) || roomFaces[hash % roomFaces.length];
+  return `<span aria-hidden="true" class="room-face" data-face="${animal}">
+    <svg viewBox="0 0 40 40">
+      <path fill="${color}" d="${path}"/>
+      <g fill="#272755"><ellipse cx="14" cy="21" rx="2" ry="3"/><ellipse cx="26" cy="21" rx="2" ry="3"/></g>
+      <path d="M18 25q2 3 4 0" fill="none" stroke="#272755"/>
+    </svg>
+  </span>`;
 }
 
-// 목록에는 코드 앞 두 자리만 보인다. 방을 누르면 그 두 자리를 칸에 채우고, 나머지 두 자리는 아는 사람만 넣을 수 있다.
-let currentRoomListKeys = [];
-window.requestJoinFromList = function(idx) {
-  const key = currentRoomListKeys[idx];
-  if (!key) return;
-  const roomCode = key.split('_').slice(2).join('_');
-  if (!roomCode) return;
-  document.querySelectorAll('#room-list .room-row').forEach(r => r.classList.toggle('sel', +r.dataset.idx === idx));
-  document.getElementById('room-input').value = roomCode.slice(0, 2);
-  codeBoxRender['room-input']();
-  joinSheet.querySelectorAll('.lb-code4 input')[2].focus({ preventScroll: true });
-};
+function renderRoomList(allRooms) {
+  const list = document.getElementById('room-list');
+  const keys = Object.keys(allRooms).filter(key =>
+    /^(solo|team)_(auto|3|4|5)_\d{4}$/.test(key) && allRooms[key] && !isZombieRoom(allRooms[key])
+  ).sort();
+  document.getElementById('room-count').textContent = keys.length;
+  if (!keys.length) {
+    list.innerHTML = '<div class="room-list-empty">아직 열린 방이 없어요. 첫 방을 만들어 보세요.</div>';
+    return;
+  }
+  const rows = keys.map(key => {
+    const room = allRooms[key];
+    const [mode, tiles, code] = key.split('_');
+    const host = room.players?.[room.hostId] || room.spectators?.[room.hostId];
+    const name = host?.name || '친구';
+    const count = Object.keys(room.players || {}).length;
+    const max = roomCapacity(room);
+    const spectators = Object.keys(room.spectators || {}).length;
+    const playing = room.gameState === 'playing';
+    const full = count >= max;
+    const row = document.createElement('button');
+    row.className = 'room-row';
+    row.innerHTML = `${roomFace(name)}
+      <span class="room-details"><strong>${esc(name)}의 방</strong>
+        <small>${mode === 'team' ? '2:2 팀전' : '개인전'} · ${maskRoomCode(code)} · 타일 ${tiles === 'auto' ? '자동' : esc(tiles)+'장'}</small>
+      </span>
+      <span class="room-cap">${count} / ${max}<small>${playing ? '게임 중' : full ? '가득 참' : ''}${spectators ? ' 관전 '+spectators : ''}</small></span><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg> `;
+    row.addEventListener('click', () => {
+      document.getElementById('room-input').value = code.slice(0, 2);
+      codeBoxRender['room-input']();
+      document.getElementById('spectator-mode-checkbox').checked = playing || full;
+      setSheet('join');
+    });
+    return row;
+  });
+  list.replaceChildren(...rows);
+}
+
+document.getElementById('refresh-rooms').addEventListener('click', async e => {
+  const button = e.currentTarget;
+  button.disabled = true;
+  try {
+    renderRoomList((await get(ref(db, 'rooms'))).val() || {});
+  } catch {
+    alert('방 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelectorAll('.room-mystery').forEach(tile => tile.addEventListener('click', () => {
+  const show = tile.textContent === '?';
+  tile.textContent = show ? tile.dataset.number : '?';
+  tile.setAttribute('aria-pressed', String(show));
+  tile.setAttribute('aria-label', show ? '숫자 ' + tile.dataset.number + ' 숨기기' : '숨은 숫자 보기');
+}));
 
 document.getElementById('start-game-btn').addEventListener('click', handleStartGame);
-document.getElementById('btn-copy-code').addEventListener('click', e => {
-  const b = e.currentTarget;
-  navigator.clipboard.writeText(document.getElementById('waiting-room-code').innerText)
-    .then(() => { b.innerText = '복사됨'; setTimeout(() => { b.innerText = '복사'; }, 1200); }).catch(() => {});
+let copyReset;
+async function copyRoomCode() {
+  const code = document.getElementById('waiting-room-code').textContent;
+  if (!/^\d{4}$/.test(code)) return;
+  const status = document.querySelector('#btn-copy-code span');
+  try {
+    await navigator.clipboard.writeText(code);
+    status.textContent = '복사됨';
+    clearTimeout(copyReset);
+    copyReset = setTimeout(() => { status.textContent = '복사'; }, 1600);
+  } catch {
+    window.prompt('이 방 코드를 복사해서 친구에게 알려 주세요.', code);
+  }
+}
+document.getElementById('btn-copy-code').addEventListener('click', copyRoomCode);
+document.getElementById('waiting-player-list').addEventListener('click', event => {
+  if (event.target.closest('.wr-invite')) copyRoomCode();
 });
 
 document.getElementById('draw-black-btn').addEventListener('click', () => handleDrawTile('black'));
@@ -1998,13 +1928,22 @@ const createDim = document.getElementById('create-dim');
 const createCodeInput = document.getElementById('create-room-input');
 const joinSheet = document.getElementById('join-sheet');
 const settingsSheet = document.getElementById('settings-sheet');
-// which: 'join' | 'create' | null(닫기). 두 창이 어두운 배경 하나를 같이 쓴다.
+const lobbyContent = lobbyScreenEl.querySelectorAll(':scope > .lb-top, :scope > .lb-hero, :scope > .lb-menu');
 function setSheet(which) {
+  const wasCreating = createSheet.classList.contains('open');
+  lobbyContent.forEach(el => { el.inert = which === 'create'; });
   joinSheet.classList.toggle('open', which === 'join');
   createSheet.classList.toggle('open', which === 'create');
   settingsSheet.classList.toggle('open', which === 'settings');
   createDim.classList.toggle('open', !!which);
-  if (which === 'create' && !/^\d{4}$/.test(createCodeInput.value)) rollRoomCode();
+  if (which === 'create') {
+    if (!/^\d{4}$/.test(createCodeInput.value)) rollRoomCode();
+    renderCreateOptions();
+    createSheet.scrollTop = 0;
+    document.getElementById('create-title').focus({preventScroll:true});
+  } else if (wasCreating && !which && !lobbyScreenEl.classList.contains('hidden')) {
+    document.getElementById('btn-open-create').focus({preventScroll:true});
+  }
   // 폰 키보드가 뜨려면 누른 그 순간에 바로 포커스해야 한다
   if (which === 'join') {
     const boxes = [...joinSheet.querySelectorAll('.lb-code4 input')];
@@ -2012,7 +1951,10 @@ function setSheet(which) {
   }
 }
 function rollRoomCode() { createCodeInput.value = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); codeBoxRender['create-room-input'](); }
-document.getElementById('btn-open-join').addEventListener('click', () => setSheet('join'));
+document.getElementById('btn-open-join').addEventListener('click', () => {
+  document.getElementById('spectator-mode-checkbox').checked = false;
+  setSheet('join');
+});
 document.getElementById('btn-open-settings').addEventListener('click', () => setSheet('settings'));
 // 배경색: <html data-bg>로 펠트 색을 바꾸고 이 기기에 기억한다 (처음 그리는 색은 <body> 바로 아래 스크립트가 맞춘다)
 const bgSwatches = document.getElementById('bg-swatches');
@@ -2026,6 +1968,10 @@ bgSwatches.addEventListener('click', e => {
 markBg();
 document.getElementById('btn-open-create').addEventListener('click', () => setSheet('create'));
 createDim.addEventListener('click', () => setSheet(null));
+document.getElementById('close-create').addEventListener('click', () => setSheet(null));
+createSheet.addEventListener('keydown', e => {
+  if (e.key === 'Escape') setSheet(null);
+});
 document.getElementById('btn-dice').addEventListener('click', rollRoomCode);
 // 방 코드 네 칸. 화면은 칸 네 개, 값은 숨긴 input(room-input 등)에 모아 둔다 — 나머지 코드는 그 값을 읽는다.
 // 숫자를 넣으면 다음 칸, 빈칸에서 지우면 앞 칸, 네 자리를 붙여 넣으면 한 번에 채운다.
@@ -2060,17 +2006,29 @@ document.querySelectorAll('.lb-code4').forEach(wrap => {
   });
   codeBoxRender[wrap.dataset.target] = () => boxes.forEach((b, i) => { b.value = hidden.value[i] || ''; });
 });
-// 칩은 숨겨 둔 select 값을 바꾼다. 나머지 코드는 지금처럼 select를 읽는다.
-document.querySelectorAll('.lb-chips').forEach(group => {
+// 방을 찾다가 설정이 바뀐 경우에도 화면과 실제 생성 옵션을 일치시킨다.
+function renderCreateOptions() {
+  createSheet.querySelectorAll('.lb-chips').forEach(group => {
+    const value = document.getElementById(group.dataset.for).value;
+    group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === value)));
+  });
+  const tileSetting = document.getElementById('tile-count-select').value;
+  const team = document.getElementById('game-mode-select').value === 'team';
+  document.getElementById('solo-limit').textContent = '2~' + roomCapacity({gameMode:'solo', tileSetting}) + '명';
+  const count = players => startTileCountFor({tileSetting}, players) + '장';
+  document.getElementById('tile-summary').textContent = team || tileSetting !== 'auto'
+    ? '한 명당 ' + count(4)
+    : '2~4명은 ' + count(4) + ' · 5~6명은 ' + count(5);
+}
+createSheet.querySelectorAll('.lb-chips').forEach(group => {
   const sel = document.getElementById(group.dataset.for);
-  const sync = () => group.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.value === sel.value));
+  sel.addEventListener('change', renderCreateOptions);
   group.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
+    const b = e.target.closest('button');
+    if (!b) return;
     sel.value = b.dataset.value;
     sel.dispatchEvent(new Event('change'));
-    sync();
   });
-  sync();
 });
 const accountBarEl = document.getElementById('account-bar');
 accountBarEl.addEventListener('click', () => { if (!isGuest) window.showProfile(myAccountId); });
@@ -2158,7 +2116,7 @@ function handleJoinRoom(hostFlag, codeOverride, spectateOverride) {
         hostId: myPlayerId,
         gameMode: gameMode,
         tileSetting: tileSetting,
-        logMode: document.getElementById('difficulty-select').value,
+        logMode: selectedLogMode(),
         turnIndex: 0,
         lastLog: "대기실 생성",
         players: {},
@@ -2603,39 +2561,51 @@ function updateWaitingRoomUI(data) {
   isHost = (data.hostId === myPlayerId);
   const isTeamMode = data.gameMode === 'team';
 
-  document.getElementById('room-mode-info').innerText = isTeamMode ? '2:2 팀전' : `개인전 · 최대 ${roomCapacity(data)}인`;
+  document.getElementById('room-mode-info').textContent = isTeamMode ? '2:2 팀전' : '개인전';
+  document.getElementById('room-occupancy').textContent = pCount + ' / ' + roomCapacity(data) + '명';
   document.getElementById('room-tile-info').innerText = ['3', '4', '5'].includes(data.tileSetting) ? `시작 타일 ${data.tileSetting}장` : '시작 타일 자동';
 
-  document.getElementById('reset-waiting-btn').innerText = isHost ? "방 폭파" : "나가기";
+  const exit = document.getElementById('reset-waiting-btn');
+  exit.title = isHost ? '방 폭파' : '나가기';
+  exit.setAttribute('aria-label', exit.title);
   document.getElementById('reset-game-btn').innerText = isHost ? "방 폭파" : "나가기";
 
   if (isTeamMode && !isSpectator) document.getElementById('team-change-box').classList.remove('hidden');
   else document.getElementById('team-change-box').classList.add('hidden');
 
-  document.getElementById('btn-toggle-spectator').innerText = isSpectator ? "선수로 참가하기" : "관전으로 바꾸기";
+  const toggle = document.getElementById('btn-toggle-spectator');
+  toggle.querySelector('span').textContent = isSpectator ? '참가' : '관전';
+  toggle.title = isSpectator ? '선수로 참가하기' : '관전으로 바꾸기';
 
-  // 자리 카드. 이름은 사용자가 정한 글이라 이스케이프한다
-  const seat = (id, team) => {
-    if (!id) return `<div class="wr-seat empty ${team || ''}">빈자리</div>`;
-    const p = players[id];
-    const prof = p.accountId ? profileCache[p.accountId] : null;
-    if (p.accountId) ensureProfileSubscribed(p.accountId);
-    const meta = prof ? `${titleBadgeHtml(prof.equippedTitle, 'badge-title-sm') || ''}<span>승 ${prof.wins || 0}</span>` : '';
-    const kick = (isHost && id !== myPlayerId) ? `<button class="btn-kick" title="강퇴" onclick="window.kickPlayer('${id}', false)">✕</button>` : '';
-    return `<div class="wr-seat ${id === myPlayerId ? 'me' : ''} ${isTeamMode ? p.team : ''}">
-      <div class="wr-ava">${id === data.hostId ? '<span class="crown">👑</span>' : ''}${esc([...(p.name || '?')][0])}</div>
-      <div class="wr-who"><div class="wr-nm" ${p.accountId ? `onclick="window.showProfile('${safeId(p.accountId)}')"` : ''}>${esc(p.name)}${id === myPlayerId ? ' <small>(나)</small>' : ''}</div>
-      <div class="wr-meta">${meta}</div></div>${kick}</div>`;
-  };
-  let seatsHtml;
+  // 내 자리를 아래로 돌린다. 팀전은 같은 팀이 서로 마주 보도록 배치한다.
+  const seats = playerIds.slice();
+  while (seats.length < roomCapacity(data)) seats.push(null);
   if (isTeamMode) {
-    const A = playerIds.filter(id => players[id].team === 'A'), B = playerIds.filter(id => players[id].team === 'B');
-    seatsHtml = '<div class="wr-head A">A팀</div><div class="wr-head B">B팀</div>';
-    for (let r = 0; r < Math.max(2, A.length, B.length); r++) seatsHtml += seat(A[r], 'A') + seat(B[r], 'B');
-  } else {
-    seatsHtml = [...playerIds, ...Array(Math.max(0, roomCapacity(data) - pCount)).fill(null)].map(id => seat(id)).join('');
+    const a = playerIds.filter(id => players[id].team === 'A');
+    const b = playerIds.filter(id => players[id].team === 'B');
+    if (a.length <= 2 && b.length <= 2 && a.length + b.length === pCount) {
+      seats.splice(0, seats.length, a[0], b[0], a[1], b[1]);
+    }
   }
-  document.getElementById('waiting-player-list').innerHTML = seatsHtml;
+  const offset = Math.max(0, seats.indexOf(myPlayerId));
+  document.getElementById('waiting-player-list').innerHTML = seats.map((id, i) => {
+    const angle = 2 * Math.PI * (i - offset) / seats.length;
+    const position = `left:${50 - Math.sin(angle)*46}%;top:${50 + Math.cos(angle)*45}%`;
+    if (!id) return `<button class="wr-seat wr-invite" style="${position}" aria-label="초대용 방 코드 복사">
+      <span class="room-face"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></span><span class="wr-nm">초대</span></button>`;
+    const p = players[id];
+    const mine = id === myPlayerId;
+    const team = isTeamMode ? (p.team === 'A' ? 'A' : 'B') : '';
+    if (p.accountId) ensureProfileSubscribed(p.accountId);
+    const kick = isHost && !mine ? `<button class="btn-kick" aria-label="${esc(p.name)} 강퇴" onclick="window.kickPlayer('${safeId(id)}',false)">×</button>` : '';
+    const profile = p.accountId ? `onclick="window.showProfile('${safeId(p.accountId)}')"` : 'disabled';
+    return `<div class="wr-seat ${mine ? 'me' : ''} ${team}" style="${position}">
+      <button class="wr-person" ${profile} title="${esc(p.name)}${id === data.hostId ? ' · 방장' : ''}">
+        ${roomFace(p.name)}${id === data.hostId ? '<span class="wr-crown" aria-label="방장">♛</span>' : ''}
+        <span class="wr-nm">${team ? team+' · ' : ''}${esc(p.name)}${mine ? ' · 나' : ''}</span>
+      </button>${kick}</div>`;
+  }).join('');
+
 
   const specContainer = document.getElementById('spectator-list-container');
   const specListEl = document.getElementById('waiting-spectator-list');
@@ -2656,7 +2626,7 @@ function updateWaitingRoomUI(data) {
   if (isHost) {
     const reason = startBlockReason(data);
     startBtn.disabled = !!reason;
-    startBtn.innerText = reason || '게임 시작';
+    startBtn.querySelector('span').textContent = reason || '게임 시작';
   }
 }
 

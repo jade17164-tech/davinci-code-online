@@ -1,4 +1,4 @@
-// 대시의 연습 대국은 실전과 같은 렌더러를 사용하되 실제 방에는 접속하지 않는다.
+// 대시의 튜토리얼은 실전과 같은 렌더러를 사용하되 실제 방에는 접속하지 않는다.
 (() => {
   const id = name => document.getElementById(name);
   const dialog = id('rules-modal');
@@ -40,10 +40,14 @@
   new MutationObserver(showLoginDash).observe(id('auth-screen'), {attributes:true, attributeFilter:['class']});
   dialog.addEventListener('close', showLoginDash);
   showLoginDash();
-  const heard = new Set();
+  // 실전에서는 같은 화면의 재렌더링만 걸러 낸다. 다음 차례에는 다시 안내한다.
+  let lastCoachStep;
   let table, welcomeKey, coaching, beforeLogin, lastFocus;
   let current = -1, frame, elapsed, lastTime, marker, cue, choices, state;
+  // 양수는 정답 뒤의 진행 순서다. 오답에서는 패를 공개한 채 재시도를 기다린다.
+  const MISSED = -1;
   let guessing = false, reminder = '', soundPlaying, resumeAudio;
+  let playback = 0;
   const pad = document.createElement('div');
   pad.id = 'guide-guess';
   pad.hidden = true;
@@ -60,22 +64,67 @@
     keys.append(key);
   }
 
-  // 음성 번호, 제목, 대사, 지금 할 일, 강조할 대상, 막혔을 때의 도움말.
+  // 장면 번호(1~15는 기존 녹음 번호), 제목, 대사, 지금 할 일, 강조할 대상, 도움말.
   const scenes = [
-    [1, '목표', '안녕! 난 조커 탐정 대시예요. 내 패가 다 들키기 전에 상대 패를 전부 맞히면 승리!', '첫 장 받기를 눌러 시작해요', null, '아래 금색 첫 장 받기를 눌러요. 두 사람에게 4장씩 나눠 줄게요.'],
-    [11, '시작 패', '자, 처음 받은 타일을 순서대로 놓아 봐요.', '2 / 4　흰 6 왼쪽의 + 를 눌러요', 'slot', '2는 6보다 작아요. 내 패의 흰 6 왼쪽에 있는 + 를 눌러요.'],
-    [2, '타일 순서', '검은색과 흰색에 0부터 11까지 하나씩! 내 패는 왼쪽부터 작은 수대로 놓아요.', '3 / 4　흰 6 오른쪽의 + 를 눌러요', 'slot', '10이 가장 크니까 내 패 맨 오른쪽의 + 를 눌러요.'],
+    [1, '목표', '안녕! 난 조커 탐정 대시예요. 내 패가 다 들키기 전에 상대 패를 전부 맞히면 승리!', '검정과 흰색에 각각 0~11과 조커 1장', null, '아래 금색 첫 장 받기를 눌러요. 두 사람에게 4장씩 나눠 줄게요.'],
+    [11, '시작 패', '내 숫자는 나만 볼 수 있어요. 작은 수가 왼쪽이니까 2는 6 앞에 놓아요.', '2 / 4　흰 6 왼쪽의 + 를 눌러요', 'slot', '2는 6보다 작아요. 내 패의 흰 6 왼쪽에 있는 + 를 눌러요.'],
+    [2, '타일 순서', '검은색과 흰색에 0부터 11까지 하나씩! 내 패는 왼쪽부터 작은 수대로 놓아요.', '3 / 4　흰 6 오른쪽의 + 를 눌러요', 'slot', '10이 가장 크니까 내 패 맨 오른쪽의 +를 눌러요.'],
     [3, '조커', '줄이 그어진 이 녀석, 저랑 똑같죠? 조커는 어디에 둬도 돼요.', '4 / 4　원하는 + 자리를 눌러요', 'slot', '조커는 숫자가 없어요. 아래 + 네 곳 중 마음에 드는 곳을 눌러요.'],
     [12, '첫 차례', '우리 차례예요! 검은 더미나 흰 더미를 눌러 한 장 뽑아요.', '가운데 더미 두 개 중 하나를 눌러요', 'deck', '게임판 가운데 쌓여 있는 검은 더미와 흰 더미 중 하나를 눌러요.'],
     [13, '첫 배치', '자리가 보이죠? 더하기를 눌러서 쏙, 끼워 넣어요.', '6과 10 사이의 + 를 눌러요', 'slot', '8은 6보다 크고 10보다 작아요. 두 숫자 사이의 + 를 눌러요.'],
-    [14, '첫 추리', '이번엔 상대의 숨은 타일을 눌러서, 숫자를 맞혀 봐요.', '상대 패 맨 오른쪽 흰 타일을 눌러요', 'four', '위쪽이 상대 패예요. 맨 오른쪽에 서 있는 흰 타일을 눌러요.'],
-    [15, '정답! 흰 4', '정답! 한 번 더 도전할까요? 자신 없으면 턴을 넘겨도 돼요.', '이번엔 턴 넘기기를 눌러요', 'four', '맞힌 타일은 누워요. 아래 금색 턴 넘기기를 눌러 상대에게 기회를 줘요.'],
+    [14, '첫 추리', '마주 앉아서 상대 숫자는 우리 눈에 오른쪽부터 커져요. 단서가 적으니 이번엔 흰 4로 추리해 볼까요?', '상대 패 맨 오른쪽 흰 타일을 눌러요', 'four', '위쪽이 상대 패예요. 맨 오른쪽에 서 있는 흰 타일을 눌러요.'],
+    [15, '정답! 흰 4', '맞히면 상대 패가 누워요. 더 추리해도 되지만 이번엔 8을 숨긴 채 차례를 넘겨요.', '이번엔 턴 넘기기를 눌러요', 'four', '맞힌 타일은 누워요. 아래 금색 턴 넘기기를 눌러 상대에게 기회를 줘요.'],
     [4, '뽑기', '자, 우리 차례예요. 두 더미 중에서… 이번엔 검은색을 한 장 뽑아 볼까요?', '가운데 검은 더미를 눌러요', 'deck', '같은 숫자를 놓는 연습이에요. 가운데 왼쪽의 검은 더미를 눌러요.'],
     [5, '배치', '검은 6이네요! 숫자가 같으면 검은색 먼저. 흰 6 앞의 더하기를 톡!', '흰 6 앞의 + 를 눌러요', 'slot', '숫자가 같으면 검은색이 왼쪽이에요. 흰 6 앞의 + 를 눌러요.'],
-    [6, '마지막 추리', '잠깐! 아까 상대가 제 조커를 보고 검은 5냐고 물었죠? 흠… 속임수일 수도 있어요.', '상대 7과 4 사이의 검은 타일을 눌러요', 'other', '상대의 누운 7과 4 사이에 서 있는 검은 타일을 눌러요.']
+    [6, '단서 모으기', '상대가 아까 검은 5라고 했죠? 그 말은 단서일 뿐이에요. 공개된 7과 4 사이를 볼까요?', '상대 7과 4 사이의 검은 타일을 눌러요', 'other', '상대의 누운 7과 4 사이에 서 있는 검은 타일을 눌러요.'],
+    [16, '연속 추리', '한 번 더 추리할 땐 새 타일을 뽑지 않아요. 틀리면 아까 뽑은 검은 6을 공개해요.', '남은 흰 타일을 눌러요', 'nine', '검은 7 옆 흰 타일을 눌러요. 연습에서는 9를 골라 보세요.'],
+    [17, '마지막 한 장', '흰 9 뒤의 검은 타일, 조커일 수도 있겠죠? 그런데 검은 조커와 검은 10이 다 내 손에 있어요. 그러니 11로 확정이에요!', '마지막 검은 타일을 눌러요', 'last', '맨 왼쪽에 남은 검은 타일을 눌러요. 10은 내 손에 있으니 11이에요.']
   ].map(([sound, heading, message, hint, target, help]) =>
     ({sound, heading, message, hint, target, help}));
   const clip = () => scenes[current]?.sound ?? 0;
+  const mainSteps = scenes.findIndex(s => s.sound === 16);
+  // 실전의 기존 녹음과 구분한다. 각 키는 audio/dash/guide 안의 파일 이름과 같다.
+  const speech = {
+    deal: '둘이서 4장씩 받아요. 첫 장은 자동으로 놓여요.',
+    small: '잘했어요! 작은 2가 왼쪽에 왔어요.',
+    sorted: '2, 6, 10! 작은 수부터 잘 놓았어요.',
+    jokerLeft: '2 앞에 조커를 뒀네요! 상대는 0이나 1로 생각할 수도 있어요.',
+    jokerMiddle: '숫자 사이에 조커를 숨겼네요. 상대는 진짜 숫자인지 조커인지 고민하겠죠?',
+    jokerBefore: '어라, 검은 10 바로 앞에 조커를 뒀네요! 6과 10이 공개되면 상대는 7, 8, 9 중 하나라고 생각할 수도 있어요.',
+    jokerRight: '어라! 검은 10 뒤에 조커를 뒀네요. 10이 공개되면 상대는 11을 의심하겠죠? 조커일 수도 있으니 확정은 아니에요.',
+    eight: '8이네요! 이제 내 패에 넣어 볼게요.',
+    placed: '좋아요! 이제 상대 패를 맞힐 차례예요.',
+    correct: '정답! 상대의 흰 4가 공개됐어요.',
+    opponent: '이번엔 상대가 검은 타일을 뽑았어요.',
+    position: '어디에 끼웠는지 기억해 둬요. 자리도 단서예요.',
+    ask: '상대가 내 조커를 가리키며 물어요. “검은 5인가요?”',
+    wrong: '조커였죠! 틀린 상대는 방금 뽑은 검은 7을 공개하고 차례를 넘겨요.',
+    six: '검은 6이 나왔어요!',
+    same: '잘했어요! 검은 6을 흰 6 앞에 놓았어요.',
+    risk: '더 추리하다 틀리면 검은 6이 공개돼요. 여기서 멈추면 숨긴 채 차례를 넘겨요.',
+    missBlack: '이번에 뽑은 검은 8이 상대에게 보여요. 실전에선 내 차례가 끝나지만 연습이니 다시 해 봐요.',
+    missWhite: '이번에 뽑은 흰 8이 상대에게 보여요. 실전에선 내 차례가 끝나지만 연습이니 다시 해 봐요.',
+    missSix: '이번에 뽑은 검은 6이 상대에게 보여요. 실전에선 내 차례가 끝나지만 연습이니 다시 해 봐요.',
+    win: '마지막 검은 11까지 맞혔어요! 이렇게 상대 패를 모두 공개하면 이겨요.',
+    pass: '내 검은 6은 그대로 숨겼어요. 다음 차례에는 다시 한 장을 뽑고 추리해요.',
+    hint14: '첫 연습은 흰 4예요. 아래에서 4를 눌러요.',
+    hint6: '검은 6과 검은 조커는 내 패에 있어요. 남은 건 검은 5예요.',
+    hint16: '아직 한 숫자로 좁힐 수 없어요. 이번엔 흰 9를 골라 봐요.',
+    hint17: '검은 조커와 검은 10은 내가 갖고 있죠? 흰 9보다 큰 검은 타일은 11뿐이에요.',
+    ask6: '검은 4는 흰 4 앞에 와야 해요. 그럼 5와 6 중 어느 쪽일까요?',
+    ask16: '흰 타일은 몇 번일까요? 이번 연습에서는 9로 추리해 봐요.',
+    ask17: '검은 10과 검은 조커가 내 손에 있어요. 흰 9보다 큰 검은 숫자는?',
+  };
+  for (const scene of scenes) {
+    speech['help' + scene.sound] = scene.help;
+    speech['scene' + scene.sound] = scene.message;
+  }
+  const sceneSound = n => [6,11,14,15,16,17].includes(n) ? 'scene' + n : n;
+  const questionKey = () => clip() === 14 ? 'hint14' : 'ask' + clip();
+  function say(key, target = line) {
+    target.textContent = speech[key];
+    speak(key);
+  }
   function reached(sound, beat = 1) {
     const index = scenes.findIndex(s => s.sound === sound);
     return current > index || (current === index && cue >= beat);
@@ -93,21 +142,27 @@
     voice.textContent = player.muted ? '음성 켜기' : '음성 끄기';
   }
   voice.onclick = () => {
-    if (player.error || voice.textContent === '음성 다시 시도') {
-      labelVoice();
+    if (!player.muted && soundPlaying && (player.error || voice.textContent === '음성 다시 시도')) {
       return speak(soundPlaying);
     }
     player.muted = !player.muted;
     save('davinci_dash_mute', player.muted ? 'yes' : 'no');
     labelVoice();
-    if (!player.muted && player.paused && (!cue || current < 0)) speak(soundPlaying);
+    if (player.muted) player.pause();
+    else if (soundPlaying) speak(soundPlaying);
   };
   function speak(n) {
+    const request = ++playback;
     soundPlaying = n;
     player.pause();
-    player.src = 'audio/dash/' + String(n).padStart(2, '0') + '.mp3';
+    labelVoice();
+    if (!n || player.muted) return;
+    const file = typeof n === 'number' ? String(n).padStart(2, '0') : 'guide/' + n;
+    player.src = 'audio/dash/' + file + '.mp3';
     player.play().catch(error => {
-      if (error.name !== 'AbortError') voice.textContent = '음성 다시 시도';
+      if (playback !== request || error.name === 'AbortError') return;
+      voice.textContent = '음성 다시 시도';
+      if (stage.hidden) lastCoachStep = null;
     });
   }
   function speaking() {
@@ -132,7 +187,7 @@
     guessing = false;
     pad.hidden = true;
     clearReminder();
-    stage.classList.remove('guessing');
+    stage.classList.remove('guessing', 'missed');
     if (!stage.hidden) {
       dash?.leave();
       board.hidden = stage.hidden = true;
@@ -148,7 +203,7 @@
   skip.onclick = () => {
     if (current < 0) return;
     coaching = false;
-    heard.clear();
+    lastCoachStep = null;
     if (!id('auth-screen').classList.contains('hidden')) beforeLogin = 'skip';
     else if (welcomeKey) save(welcomeKey, 'skip');
     close();
@@ -205,7 +260,7 @@
     if (current >= 0) deal();
     else if (stage.classList.contains('complete')) {
       // 마지막 장면 이후 그래픽 기능이 꺼져도 빈 연습판이 남지 않게 한다.
-      id('guide-flat').textContent = '연습 완료';
+      id('guide-flat').textContent = '튜토리얼 완료';
     }
   }
 
@@ -229,7 +284,7 @@
       return canDraw && (clip() === 12 || color === 'black')
         ? `<button data-color="${color}">${text}</button>` : text;
     };
-    id('guide-flat').innerHTML = `<div>상대 패</div><div>${row([...other.hand].reverse(),false)}</div>
+    id('guide-flat').innerHTML = `<div>상대 패</div><div>${row([...other.hand].reverse(),false)}${other.pending ? row([other.pending],false) : ''}</div>
       <div>${me.pending ? '받은 타일 ' + row([me.pending],true) : deck('black','검은') + '　' + deck('white','흰')}</div>
       <div>${rack.join('')}</div><div>내 패</div>`;
   }
@@ -241,52 +296,60 @@
     if (color) choose({type:'deck', color});
   };
 
-  const numberHint = () => clip() === 14
-    ? '첫 연습은 흰 4예요. 아래에서 4를 눌러요.'
-    : '검은 4는 흰 4보다 앞에 와요. 5와 6 중 내 패에 없는 수를 골라요.';
-
   function clearReminder() {
     reminder = '';
     elapsed = 0;
     stage.classList.remove('nudge');
   }
 
-  function help(message) {
+  function help() {
     if (current < 0 || cue || document.hidden) return;
-    const text = message || (guessing ? numberHint() : scenes[current].help);
-    if (reminder === text) return;
-    reminder = text;
+    const key = (guessing ? 'hint' : 'help') + clip();
+    reminder = key;
     stage.classList.add('nudge');
-    if (guessing) prompt.textContent = text;
-    else line.textContent = text;
+    // 흰 4의 첫 질문 자체가 힌트다. 읽는 도중 눌러도 처음으로 되감지 않는다.
+    if (soundPlaying === key && !player.paused && !player.ended && !player.error) return;
+    say(key, guessing ? prompt : line);
   }
 
   function controls() {
     actions.replaceChildren();
     const sound = clip();
     if (current) button('이전', () => guessing ? selectNumber(false) : play(current - 1));
-    if (sound === 1 || sound === 15) {
+    if (cue === MISSED) {
+      button('다시 추리', () => {
+        cue = 0;
+        stage.classList.remove('missed');
+        title.textContent = '대시  ·  ' + scenes[current].heading;
+        deal();
+        point();
+        controls();
+        selectNumber(true);
+      }, 'primary');
+    } else if (sound === 1 || sound === 15) {
       button(sound === 1 ? '첫 장 받기' : '턴 넘기기', accept, 'primary');
     } else {
       button('힌트 보기', () => help());
     }
     if (current) button('처음부터', () => play());
-    else button('다시 듣기', () => speak(1));
+    else button('다시 듣기', () => speak(reminder || 1));
   }
 
-  function selectNumber(show) {
+  function selectNumber(show, answered = false) {
     clearReminder();
     guessing = show;
     pad.hidden = !show;
     stage.classList.toggle('guessing', show);
     board.classList.toggle('choosing', !show);
     line.textContent = scenes[current].message;
-    scene.textContent = show ? (clip() === 14 ? '흰 타일의 숫자를 골라요' : '검은 7　←　?　←　흰 4') : scenes[current].hint;
+    scene.textContent = show ? (clip() === 6 ? '검은 7　←　?　←　흰 4' : '상대 타일의 숫자를 골라요') : scenes[current].hint;
     if (show) {
-      prompt.textContent = clip() === 14 ? numberHint() : '가운데 검은 타일은 몇 번일까요?';
-      for (const key of keys.children) key.disabled = false;
-      keys.firstElementChild.focus({preventScroll:true});
-    } else title.focus({preventScroll:true});
+      say(questionKey(), prompt);
+      keys.querySelector('button:enabled').focus({preventScroll:true});
+    } else {
+      if (!answered) speak(sceneSound(clip()));
+      title.focus({preventScroll:true});
+    }
   }
 
   function guess(num) {
@@ -294,11 +357,17 @@
     const answer = state.players[1].hand[state.targets[0].idx].num;
     if (num !== answer) {
       keys.children[num === -1 ? 12 : num].disabled = true;
-      scene.textContent = '오답! 실전에선 뽑은 패를 공개해요';
-      help('다시 골라요. ' + numberHint());
+      selectNumber(false, true);
+      cue = MISSED;
+      stage.classList.add('missed');
+      title.textContent = '대시  ·  추리 실패';
+      deal();
+      say(clip() !== 14 ? 'missSix' : choices.color === 'black' ? 'missBlack' : 'missWhite');
+      point();
+      controls();
       return;
     }
-    selectNumber(false);
+    selectNumber(false, true);
     accept();
   }
 
@@ -330,27 +399,31 @@
     for (const el of actions.children) el.disabled = true;
     deal();
     point();
-    if (clip() === 6) return finish();
+    if (clip() === 17) return finish(true);
+    if (clip() === 6 || clip() === 16) {
+      const five = clip() === 6;
+      title.textContent = '대시  ·  ' + (five ? '검은 5' : '흰 9') + ' 정답!';
+      say('risk');
+      actions.replaceChildren();
+      button('턴 넘기기', () => finish(false));
+      button('계속 추리', () => play(current + 1), 'primary');
+      title.focus({preventScroll:true});
+      return;
+    }
     title.textContent = clip() === 15 ? '상대 차례' : '대시';
-    line.textContent = {
-      1:'두 명이서 4장씩 받아요. 첫 장은 자동으로 놓여요.',
-      11:'잘했어요! 작은 수가 왼쪽에 왔어요.',
-      2:'2, 6, 10 순서로 잘 놓았어요.',
-      3:'시작 패 네 장이 완성됐어요!',
-      12:'한 장을 뽑았어요. 이제 내 패에 넣어 볼게요.',
-      13:'좋아요! 이제 상대의 숫자를 맞힐 차례예요.',
-      14:'정답! 흰 4가 공개됐어요.',
-      15:'상대가 검은 타일을 뽑았어요.',
-      4:'검은 6이 나왔어요!',
-      5:'좋아요! 검은 6을 흰 6 앞에 놓았어요.'
-    }[clip()];
+    if (clip() === 3 && choices[3] >= 2) dash?.surprise();
+    say({
+      1:'deal', 11:'small', 2:'sorted',
+      3:['jokerLeft','jokerMiddle','jokerBefore','jokerRight'][choices[3]],
+      12:'eight', 13:'placed', 14:'correct', 15:'opponent', 4:'six', 5:'same'
+    }[clip()]);
   }
 
   function deal() {
     const sound = clip();
     const tile = (id, color, num, revealed = false) => ({id, color, num, revealed});
     const hand = [], other = [];
-    let pending = null, slots = [], turn = 0;
+    let pending = null, otherPending = null, slots = [], turn = 0;
     marker = scenes[current].target;
     scene.textContent = scenes[current].hint;
     function highlight(target, hint) {
@@ -361,7 +434,7 @@
     // 두 사람 모두 빈 거치대에서 시작한다. 첫 장만 자동으로 놓인다.
     if (reached(1)) {
       hand.push(tile('white6','white',6));
-      other.push(tile('last','black',11));
+      other.push(tile('last','black',11,reached(17)));
       if (sound === 1) highlight('white6', '1 / 4　첫 장은 자동으로 놓여요');
     }
     // 정해진 예시 패에서 두 숫자 사이의 +를 모두 열어 둔다. 조커 양옆도 가능하다.
@@ -385,11 +458,11 @@
       place(11, tile('two','white',2), null, 'white6');
     }
     if (reached(2,0)) {
-      other.splice(1,0,tile('nine','white',9));
+      other.splice(1,0,tile('nine','white',9,reached(16)));
       place(2, tile('ten','black',10), 'white6', null);
     }
     if (reached(3,0)) {
-      other.splice(1,0,tile('other','black',5,sound === 6 && cue > 0));
+      other.splice(1,0,tile('other','black',5,reached(6)));
       place(3, tile('joker','black',-1));
     }
 
@@ -398,14 +471,17 @@
       place(13, tile('eight',choices.color,8), 'white6', 'ten');
       if (sound === 12) highlight('eight', (choices.color === 'black' ? '검은' : '흰') + ' 8을 뽑았어요');
     }
-    if (sound === 14 && cue) highlight('four', '정답!　흰 4 공개');
+    if (sound === 14 && cue > 0) highlight('four', '정답!　흰 4 공개');
     if (reached(15)) {
-      other.splice(2,0,tile('seven','black',7,reached(15,3)));
+      const seven = tile('seven','black',7,reached(15,4));
+      if (sound === 15 && cue === 1) otherPending = seven;
+      else other.splice(2,0,seven);
       if (sound === 15) {
         turn = 1;
         if (cue === 1) highlight('seven', '상대가 검은 타일을 뽑았어요');
-        if (cue === 2) highlight('joker', '상대　“검은 5인가요?”');
-        if (cue === 3) highlight('seven', '오답!　상대의 검은 7 공개');
+        if (cue === 2) highlight('seven', '상대도 순서에 맞게 놓아요');
+        if (cue === 3) highlight('joker', '상대　“검은 5인가요?”');
+        if (cue === 4) highlight('seven', '오답!　상대의 검은 7 공개');
       }
     }
     if (reached(4)) {
@@ -414,12 +490,20 @@
     }
     if (sound === 5 && cue) highlight('six', '같은 숫자는 검은색 먼저!');
     if (sound === 13 && cue) highlight('eight', '8은 6과 10 사이에!');
+    if ((sound === 6 || sound === 16) && cue > 0) scene.textContent = '계속 추리할까요, 차례를 넘길까요?';
+    if (cue === MISSED) {
+      const drawn = hand.find(t => t.id === (sound === 14 ? 'eight' : 'six'));
+      drawn.revealed = true;
+      turn = 1;
+      const name = (drawn.color === 'black' ? '검은 ' : '흰 ') + drawn.num;
+      highlight(drawn.id, '내 ' + name + ' 공개 · 상대 차례');
+    }
     const decks = {black:13, white:13};
-    for (const t of [...hand, ...other, pending]) if (t) decks[t.color]--;
+    for (const t of [...hand, ...other, pending, otherPending]) if (t) decks[t.color]--;
     const canDraw = (sound === 12 || sound === 4) && !cue;
-    const targets = !cue && (sound === 14 || sound === 6)
+    const targets = !cue && [14,6,16,17].includes(sound)
       ? [{pi:1, idx:other.findIndex(t => t.id === marker)}] : [];
-    state = {n:2, mode:'solo', turn, players:[{name:'나', hand, pending},{name:'상대',hand:other}],
+    state = {n:2, mode:'solo', turn, players:[{name:'나', hand, pending},{name:'상대',hand:other,pending:otherPending}],
       decks, slots, canDraw, targets};
     id('guide-pointer').hidden = !marker;
     board.classList.toggle('choosing', !guessing && (canDraw || slots.length > 0 || targets.length > 0));
@@ -440,21 +524,20 @@
     if (stage.hidden || current < 0) return;
     elapsed += Math.max(0, now - lastTime);
     lastTime = now;
-    // 대기 중에는 도움말만 띄운다. 진행은 사용자의 입력이 끝난 뒤에만 가능하다.
+    // 자동 장면에서는 음성이 끝나길 기다리되 로딩 실패로 멈추지 않게 한다.
+    const speakingNow = !player.muted && !player.paused && !player.ended && !player.error && elapsed < 15000;
     if (!cue) {
-      if (elapsed >= 8000 && !reminder) help();
+      if (elapsed >= 8000 && !reminder && !speakingNow) help();
     } else if (clip() === 15) {
-      if (elapsed >= 5800) return play(current + 1);
-      if (elapsed >= 3600 && cue < 3) {
-        cue = 3;
-        line.textContent = '조커였죠! 틀린 상대는 방금 뽑은 검은 7을 공개하고 턴을 넘겨요.';
-        deal();
-      } else if (elapsed >= 1300 && cue < 2) {
-        cue = 2;
-        line.textContent = '상대가 우리 조커를 가리키며 물어요. “검은 5인가요?”';
+      if (!speakingNow && elapsed >= [0,1050,1250,2300,2500][cue]) {
+        if (cue === 4) return play(current + 1);
+        elapsed = 0;
+        cue++;
+        say({2:'position',3:'ask',4:'wrong'}[cue]);
         deal();
       }
-    } else if (elapsed >= (clip() === 1 ? 1600 : 750)) {
+    } else if (cue !== MISSED && clip() !== 6 && clip() !== 16 && !speakingNow &&
+        elapsed >= (clip() === 3 ? 4500 : clip() === 1 ? 2100 : 1300)) {
       return play(current + 1);
     }
     point();
@@ -466,15 +549,10 @@
       resumeAudio = current >= 0 && !player.paused;
       player.pause();
       cancelAnimationFrame(frame);
-      if (current >= 0 && !cue) {
-        clearReminder();
-        line.textContent = scenes[current].message;
-        if (guessing) prompt.textContent = clip() === 14 ? numberHint() : '가운데 검은 타일은 몇 번일까요?';
-      }
-    } else if (current >= 0) {
+    } else if (!stage.hidden) {
       lastTime = performance.now();
       if (resumeAudio) player.play().catch(() => {});
-      frame = requestAnimationFrame(tick);
+      if (current >= 0) frame = requestAnimationFrame(tick);
     }
   });
 
@@ -490,37 +568,41 @@
     cue = 0;
     guessing = false;
     pad.hidden = true;
-    stage.classList.remove('guessing', 'complete');
+    stage.classList.remove('guessing', 'complete', 'missed');
+    for (const key of keys.children) key.disabled = false;
     skip.hidden = voice.hidden = progress.hidden = false;
     labelVoice();
     controls();
     const {sound, heading, message} = scenes[index];
-    id('guide-step').textContent = `연습 대국  ·  ${index + 1} / ${scenes.length}`;
+    id('guide-step').textContent = index < mainSteps ? `튜토리얼  ·  ${index + 1} / ${mainSteps}` : '튜토리얼  ·  연속 추리';
     title.textContent = '대시  ·  ' + heading;
     line.textContent = message;
     title.focus({preventScroll:true});
-    progress.style.setProperty('--done', index / scenes.length);
+    progress.style.setProperty('--done', Math.min(index / mainSteps,1));
     lastTime = performance.now();
     dash?.show(mascot, sound, table, hello);
-    speak(sound);
+    speak(sceneSound(sound));
     deal();
     point();
     frame = requestAnimationFrame(tick);
   }
 
-  function finish() {
+  function finish(won) {
     cancelAnimationFrame(frame);
     skip.hidden = true;
     if (!id('auth-screen').classList.contains('hidden')) beforeLogin = 'learn';
     current = -1;
-    title.textContent = '대시  ·  정답!';
-    line.textContent = '검은 5를 맞혔어요! 실전에서는 더 추리하거나 턴을 넘길 수 있어요.';
-    id('guide-step').textContent = '연습 완료';
-    scene.textContent = '검은 5 공개! 연습을 마쳤어요';
+    title.textContent = won ? '대시  ·  승리!' : '대시  ·  차례 넘기기';
+    id('guide-step').textContent = '튜토리얼 완료';
+    scene.textContent = won ? '상대 타일 5장 모두 공개!' : '검은 6 비공개 · 상대 차례';
+    if (!won) {
+      state.turn = 1;
+      table?.update(state);
+    }
     board.classList.remove('choosing');
     stage.classList.add('complete');
     dash?.show(mascot, 9, table, hello);
-    speak(9);
+    say(won ? 'win' : 'pass');
     progress.style.setProperty('--done', 1);
     actions.replaceChildren();
     button('다시 하기', () => play());
@@ -530,10 +612,10 @@
   function summary() {
     show('게임 방법', '내 패를 지키면서 상대의 숨은 타일을 모두 맞히면 이겨요.', '한눈에 보는 규칙');
     scene.innerHTML = `<ol>
-      <li><b>시작</b> 첫 장은 자동으로 놓여요. 나머지는 + 자리를 골라 놓아요.</li>
+      <li><b>시작</b> 검정과 흰색에 각각 0~11과 조커가 한 장씩 있어요. 첫 장은 자동으로 놓이고 나머지는 + 자리를 골라요.</li>
       <li><b>배치</b> 작은 수부터 놓아요. 같은 수는 검은색 먼저, 조커(−)는 어디든 놓아요.</li>
       <li><b>내 차례</b> 한 장 뽑아 +에 놓고 상대의 숨은 패를 한 번 이상 맞혀 봐요.</li>
-      <li><b>정답</b> 상대 타일을 공개해요. 계속 맞히거나 턴을 넘겨요.</li>
+      <li><b>정답</b> 맞힌 상대 타일을 눕혀요. 새로 뽑지 않고 더 추리하거나 내 패를 숨긴 채 턴을 넘겨요.</li>
       <li><b>오답</b> 뽑은 타일을 공개하고 차례가 끝나요. 더미가 비면 내 숨은 패 중 맨 오른쪽을 공개해요.</li>
     </ol>`;
     button('닫기', close);
@@ -544,24 +626,29 @@
           player.muted = false;
           save('davinci_dash_mute','no');
         }
-        heard.clear();
+        lastCoachStep = null;
         save(welcomeKey, coaching ? 'learn' : 'done');
         close();
         const hint = document.querySelector('#turn-steps .hint[data-dash]');
         if (coaching && hint) coach(hint, Number(hint.dataset.dash));
         if (!coaching) document.querySelector('.dash-coach')?.remove();
       }, 'primary');
-    } else button('대시와 연습 대국', () => play(), 'primary');
+    } else button('튜토리얼', () => play(), 'primary');
   }
 
   document.querySelectorAll('[id^="open-rules-"]').forEach(el => el.addEventListener('click', summary));
+
+  id('practice-lobby')?.addEventListener('click', event => {
+    lastFocus = event.currentTarget;
+    play();
+  });
 
   function welcome(uid, resuming = false) {
     const key = 'davinci_guide_' + uid;
     // 로그아웃한 동안 연습을 건너뛰었다면 같은 계정으로 돌아와도 선택을 반영한다.
     if (key === welcomeKey && !beforeLogin) return;
     welcomeKey = key;
-    heard.clear();
+    lastCoachStep = null;
     // 자동 로그인 응답보다 먼저 연습을 연 경우, 대사와 버튼이 이미 연습판으로 이동했다.
     // 그 위에 빈 첫 방문 창을 열지 않고 진행 중인 연습을 이어간다.
     const choice = stage.hidden ? beforeLogin : 'learn';
@@ -581,7 +668,7 @@
 
   function coach(hint, n) {
     hint.dataset.dash = n;
-    if (!coaching) return;
+    if (!coaching || !stage.hidden) return;
     const icon = document.createElement('button');
     icon.className = 'dash-coach';
     icon.setAttribute('aria-label','대시 안내 끄기');
@@ -589,15 +676,19 @@
     icon.onclick = () => { endRound(); icon.remove(); };
     hint.prepend(icon);
     dash?.show(icon, n);
-    if (heard.has(n) || player.muted || document.hidden || dialog.open) return;
-    heard.add(n);
+    if (lastCoachStep === n || player.muted || document.hidden || dialog.open) return;
+    lastCoachStep = n;
     speak(n);
+  }
+  function quiet() {
+    lastCoachStep = null;
+    if (stage.hidden) player.pause();
   }
   function endRound() {
     if (!coaching) return;
     coaching = false;
-    player.pause();
+    quiet();
     save(welcomeKey,'done');
   }
-  window.gameGuide = {welcome, close, coach, endRound, quiet:() => player.pause()};
+  window.gameGuide = {welcome, close, coach, endRound, quiet};
 })();

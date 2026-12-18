@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-170 -170 340 340" fill="none" stroke="#fcd47b" stroke-width=".8">
+  <defs>
+    <g id="hour">
+      <path d="M0-158l4 7-4 6-4-6Z" fill="#fcd47b"/>
+      <path d="M0-143v12"/>
+      <g opacity=".58">
+        <path id="tick" transform="rotate(5)" d="M0-143v5"/>
+        <use href="#tick" transform="rotate(5)"/>
+        <use href="#tick" transform="rotate(10)"/>
+        <use href="#tick" transform="rotate(15)"/>
+        <use href="#tick" transform="rotate(20)"/>
+      </g>
+    </g>
+    <g id="quarter">
+      <use href="#hour"/>
+      <use href="#hour" transform="rotate(30)"/>
+      <use href="#hour" transform="rotate(60)"/>
+    </g>
+  </defs>
+  <circle r="152"/><circle r="144" stroke-width="1.8"/><circle r="115"/><circle r="110" stroke-dasharray="1 5"/>
+  <use href="#quarter"/><use href="#quarter" transform="rotate(90)"/>
+  <use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/>
+  <path d="M-166 0H166M0-166v332M-84-84 84 84M-84 84 84-84" opacity=".36"/>
+  <ellipse rx="104" ry="57" transform="rotate(40)"/><ellipse rx="104" ry="57" transform="rotate(-40)"/>
+</svg>

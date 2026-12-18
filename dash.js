@@ -10,6 +10,7 @@ window.createDash = function(player) {
   let samples, lastSrc, table, root, up, target;
   let distance = 0, direction = .65, waveAmount = 0;
   let hitArea, helloUntil = 0, onLogin = false;
+  let surpriseAt = -Infinity, sweat, gasp;
   const confetti = [];
   const clamp = n => Math.max(0,Math.min(1,n));
   const sin = Math.sin;
@@ -131,6 +132,9 @@ window.createDash = function(player) {
     gesture += ((explaining && talking ? 1 : 0)-gesture)*blend;
     gaze += ((talking && (a%3.6) > 1 ? 1 : 0)-gaze)*blend;
     const {Body, Mouth, Hand, Spark, Finger, BrowL, BrowR, LookL, LookR, EyeL, EyeR} = parts;
+    const age = t - surpriseAt;
+    const startled = moving && step === 3 ? clamp(age/.12)*clamp((2.1-age)/.64) : 0;
+    const shake = startled ? clamp((1.7-age)/.5) * sin(Math.max(0,age-.22)*12) : 0;
     Body.position.y = -.035 + .044*sin(t*2.8) + .095*nod;
     const beside = !table && host.getBoundingClientRect().left > innerWidth/2;
     const looking = beside ? -1 : 1;
@@ -165,6 +169,25 @@ window.createDash = function(player) {
       Mouth.scale.y = .69 + .23*wave;
     }
     Mouth.scale.x = 1.02 - volume*.20 + nod*.07;
+    // 10 양옆에 조커를 놓으면 잠깐 놀란 뒤 손을 들어 주의를 환기한다.
+    Body.position.y += startled * (.07 + .16 * Math.max(0,1-Math.abs(age-.21)*5));
+    Body.rotation.y += .36*shake - .27*startled;
+    Body.rotation.z += .095*shake - .18*startled;
+    if (startled) EyeL.scale.y = EyeR.scale.y = 1 + .76*startled;
+    LookL.scale.set(1-.31*startled,1-.59*startled,1);
+    LookR.scale.copy(LookL.scale);
+    BrowL.position.y += .27*startled;
+    BrowR.position.y += .18*startled;
+    BrowL.rotation.z = .56*startled;
+    BrowR.rotation.z = -.58*startled;
+    Mouth.visible = startled < .38;
+    gasp.visible = !Mouth.visible;
+    gasp.scale.set(.19,.125 + .09*startled + volume*.075,.032);
+    sweat.visible = startled > 0;
+    if (sweat.visible) {
+      sweat.position.set(-1.08,1.39-.57*age,.45);
+      sweat.scale.setScalar(1.28*startled);
+    }
     Hand.rotation.z = -.05 + .094*sin(t*3.7) - gesture*.16 + .27*nod;
     Hand.rotation.y = -.28 + .24*sin(t*2.1);
     Hand.position.y = -.46 + .072*sin(t*3.4) + .18*gesture + .095*nod;
@@ -182,7 +205,12 @@ window.createDash = function(player) {
       Hand.rotation.x = 0;
       Hand.rotation.z -= .16;
     }
-    limbs(t,lift,wave,walking*.34*Math.cos(beat),walking,beat);
+    if (startled) {
+      Hand.rotation.z += (.06 + .22*shake - Hand.rotation.z)*startled;
+      Hand.position.y += .65*startled;
+      LookL.position.x = LookR.position.x = .085;
+    }
+    limbs(t,lift,Math.max(wave,startled),walking*.34*Math.cos(beat),walking,beat);
     Finger.rotation.z = .065*sin(t*4.2);
     Spark.rotation.z = .28*sin(t*3.2)+nod*1.57;
     Spark.scale.setScalar(.72+.14*sin(t*4.1)+.27*gesture+.27*nod);
@@ -231,6 +259,25 @@ window.createDash = function(player) {
     });
     up = new THREE.Vector3(0,1,0);
     root = model.scene;
+    sweat = new THREE.Group();
+    const blue = new THREE.MeshStandardMaterial({color:0x72deff,roughness:.24});
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(.127,.32,16),blue);
+    tip.position.y = .16;
+    sweat.add(tip,new THREE.Mesh(new THREE.SphereGeometry(.127,16,12),blue));
+    sweat.rotation.z = -.33;
+    sweat.visible = false;
+    parts.Body.add(sweat);
+    // 놀랄 때만 둥글게 벌어지는 입. 같은 음성의 세기에 맞춰 세로 길이가 달라진다.
+    const round = new THREE.SphereGeometry(1,20,14);
+    gasp = new THREE.Mesh(round,new THREE.MeshBasicMaterial({color:0x6b2226}));
+    const tongue = new THREE.Mesh(round,new THREE.MeshBasicMaterial({color:0xff8b77}));
+    tongue.scale.set(.65,.28,.22);
+    tongue.position.set(0,-.55,.81);
+    const edge = new THREE.Mesh(new THREE.TorusGeometry(1,.112,8,24),new THREE.MeshBasicMaterial({color:0xffefd1}));
+    gasp.add(tongue,edge);
+    gasp.position.set(0,-.28,.376);
+    gasp.visible = false;
+    parts.Body.add(gasp);
     root.traverse(mesh => { if (mesh.isMesh) mesh.castShadow = true; });
     for (let i=0; i<4; i++) {
       const star = parts.Spark.clone();
@@ -285,11 +332,13 @@ window.createDash = function(player) {
   reduced.addEventListener?.('change',start);
   return {
     leave,
+    surprise() { if (!reduced.matches) surpriseAt = time; },
     wave() {
       if ((table || onLogin) && !frozen && !reduced.matches) helloUntil = time + (onLogin ? 1.7 : 1.16);
     },
     aim(pos) { target = pos; },
     show(target, number = 0, nextTable = null, button = null) {
+      surpriseAt = -Infinity;
       step = number;
       if (!target) return;
       if (table !== nextTable) leave();

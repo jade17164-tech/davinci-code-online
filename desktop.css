@@ -1,0 +1,114 @@
+/* 넓은 창의 로그인, 로비, 대기실에만 적용한다. 실제 대국은 기존 보드 크기를 따른다. */
+body .game-container:has(:is(#auth-screen,#lobby-screen,#waiting-screen):not(.hidden)) {
+  width:min(1180px,94vw); max-width:none; justify-content:center;
+}
+body.in-lobby .game-container:has(:is(#lobby-screen,#waiting-screen):not(.hidden)) { max-width:none }
+#auth-screen,#lobby-screen,#waiting-screen {
+  --pad:clamp(22px,3vw,42px);
+  display:grid; grid-template-columns:52% 48%; grid-template-rows:auto minmax(0,1fr);
+  padding:0; height:min(810px,92dvh); min-height:0;
+  border-radius:28px; border:1px solid #ebd08b54;
+  background:var(--room-grain),radial-gradient(ellipse 53% 75% at 26% 46%,#196756,#063b34 58%,#032625);
+  background-blend-mode:soft-light; box-shadow:0 25px 70px #00100d88;
+}
+#lobby-screen .lb-top,#waiting-screen .lb-top {
+  grid-column:1/-1; padding:clamp(10px,2dvh,20px) var(--pad);
+  gap:12px; border-bottom:1px solid #ebd08b30;
+}
+#account-bar { flex:0 1 auto; margin-right:auto; font-size:17px; gap:14px }
+#account-bar .st { font-size:14px }
+#lobby-screen .lb-menu,.wr-bottom {
+  min-width:0; grid-area:2/2/-1/3; padding:clamp(20px,4dvh,40px) var(--pad);
+  background:#00161359; border-left:1px solid #ffefb721; border-bottom-right-radius:inherit;
+}
+
+/* 대시와 타일 아래에 제목과 튜토리얼을 묶는다. */
+.lb-hero { container-type:size; height:auto; flex-direction:column; justify-content:center; min-height:0 }
+.lb-brand { display:contents }
+.lb-hero .room-stage { position:relative; order:-1; right:auto; width:min(79cqw,62cqh,420px); flex:none; transform:none }
+.room-stage .room-dial { opacity:.7 }
+.room-stage:before {
+  content:""; left:28%; top:9%; width:44%; aspect-ratio:1; z-index:1;
+  background:url(icons/joker-guide.png) center/contain no-repeat; filter:drop-shadow(0 6px 5px #042521aa);
+}
+.room-stage .room-trio { inset:44% 12% 0 }
+.lb-hero h2 { font-size:clamp(32px,min(10cqw,8cqh),58px); margin:2cqh 0 3cqh; text-align:center }
+.lb-hero small { font-size:clamp(14px,2.6cqh,19px); letter-spacing:.25em; margin-top:1cqh }
+#practice-lobby img,#practice-lobby span:before { display:none }
+#practice-lobby span {
+  font-size:16px; padding:11px 20px; background:#0a3c35; border:1px solid #d7b87399;
+  border-radius:50px; color:#ffe4ac; gap:16px;
+}
+#practice-lobby:hover span { background:#17574a }
+#lobby-screen .room-actions button { font-size:18px }
+.room-actions button:enabled:hover,#btn-create-room:hover,#refresh-rooms:hover { filter:brightness(1.1) }
+.open-rooms header { padding-bottom:8px; border-bottom:1px solid #e7d1a035 }
+.open-rooms h3 { font-size:19px }
+.room-row { min-height:clamp(72px,11dvh,100px); padding-inline:8px; gap:16px; font-size:17px }
+.room-row small,.room-cap { font-size:14px }
+.room-list-empty { text-align:center; padding:8dvh 0; font-size:16px }
+
+/* 원탁은 채팅 길이와 관계없이 남은 높이에 맞춘다. */
+#waiting-screen { grid-template-rows:auto auto minmax(0,1fr) }
+.wr-info { margin-top:0; padding-top:clamp(8px,2.6dvh,26px) }
+.wr-tags { font-size:15px }
+.wr-ring { grid-area:3/1; container-type:size; padding:0; min-height:0 }
+.wr-table { width:min(75cqw,calc(114cqh - 125px),480px) }
+.wr-seat { font-size:clamp(12px,3.4cqw,15px) }
+.wr-seat .room-face { width:clamp(38px,15cqw,65px) }
+.wr-bottom { gap:clamp(14px,2.6dvh,24px) }
+#waiting-screen .chat-container { flex:1; min-height:0; max-height:none; border:0; padding:0 }
+#waiting-screen .desktop-chat-title {
+  display:flex; align-items:center; gap:10px; font-size:18px; color:#fff1c7;
+  margin:0 0 16px; padding-bottom:16px; border-bottom:1px solid #ebd08b30;
+}
+#waiting-screen .chat-messages { height:0; min-height:0; max-height:none; flex:1; font-size:15px; margin-bottom:16px }
+#waiting-screen .chat-msg { padding:6px 0; line-height:1.55; overflow-wrap:anywhere }
+#waiting-screen .chat-messages:empty:before { content:"첫 메시지를 보내 보세요"; display:block; color:#b6cec4; text-align:center; padding:32px 0 }
+#waiting-screen .chat-input-row { padding:6px 8px 6px 18px }
+#waiting-screen .room-actions > * { min-height:54px }
+
+/* 로그인 화면의 3D 모델과 숫자 버튼은 모바일과 공유한다. */
+#auth-screen {
+  --dial:min(43vw,74dvh,525px);
+  grid-template-rows:1fr auto auto 1fr; padding-right:3%;
+}
+.auth-hero,.auth-scene { display:contents }
+#auth-screen:after,#auth-dash,.auth-tiles { grid-area:1/1/-1/2; place-self:center; position:relative; inset:auto; width:var(--dial) }
+#auth-screen:after { content:""; aspect-ratio:1; pointer-events:none; background:url(icons/lobby-dial.svg) center/contain no-repeat }
+#auth-dash { width:calc(var(--dial)*.53); translate:0 -29%; z-index:1; container-type:inline-size }
+.auth-tiles { container-type:inline-size; gap:calc(var(--dial)*.06); translate:0 85%; z-index:1 }
+.auth-title { grid-area:2/2; position:static; font-size:clamp(46px,4.8vw,66px); letter-spacing:-2px; margin-bottom:6dvh; filter:drop-shadow(0 4px 5px #001411) }
+.auth-title small { font-size:17px; letter-spacing:5px; gap:15px; margin-top:18px }
+.auth-title small:before,.auth-title small:after { width:44px; margin:0 }
+#auth-screen .lb-menu { grid-area:3/2; width:min(87%,390px); gap:16px }
+#auth-screen .lb-link { grid-area:4/2; align-self:start; margin-top:30px }
+
+/* 넓은 화면에서 설정과 입장 창은 가운데에 띄운다. */
+#auth-screen .lb-sheet,#lobby-screen .lb-sheet,#lobby-screen #create-sheet {
+  top:50%; bottom:auto; border-radius:24px; padding:26px 30px 30px;
+  border:1px solid #cce3c750; transform:translate(-50%,-50%); box-shadow:0 20px 65px #00141299;
+  transition:opacity .16s; visibility:hidden; opacity:0;
+}
+#auth-screen .lb-sheet.open,#lobby-screen .lb-sheet.open,#lobby-screen #create-sheet.open { visibility:visible; opacity:1 }
+.lb-sheet .lb-grab { display:none }
+#lobby-screen #create-sheet {
+  width:816px; grid-template-columns:1fr 1fr; align-items:center; gap:24px 32px;
+  grid-template-areas:"heading heading" "code tiles" "mode log" "watch submit";
+}
+.create-header { grid-area:heading; margin:0; padding-bottom:12px; border-bottom:1px solid #cce3c735 }
+.create-code { grid-area:code }
+.create-mode { grid-area:mode }
+.create-tiles { grid-area:tiles }
+.create-log { grid-area:log; border:0; padding:0 }
+.create-watch { grid-area:watch; margin:0 }
+#btn-create-room { grid-area:submit }
+@media(max-height:620px) {
+  #auth-screen,#lobby-screen,#waiting-screen { height:97dvh }
+  #lobby-screen .lb-menu,.wr-bottom { padding-block:15px }
+  .wr-info { padding:0 }
+  .wr-tags { margin:2px 0 }
+  .wr-table { width:calc(114cqh - 92px) }
+  .lb-hero .room-stage { width:58cqh }
+  #lobby-screen #create-sheet { gap:14px 32px; padding-block:14px 22px }
+}
