@@ -751,16 +751,25 @@ body.in-lobby .game-container { max-width: 440px; }
     </div>
 
     <!-- 방 참가하기: 코드 네 칸을 넣는 창 -->
-    <div id="join-sheet" class="lb-sheet" role="dialog" aria-label="방 참가하기">
+    <div id="join-sheet" class="lb-sheet" role="dialog" aria-modal="true" aria-label="방 참가하기">
       <div class="lb-grab"></div>
       <h3>방 참가하기</h3>
       <button class="dismiss-sheet" type="button" aria-label="참가 창 닫기">×</button>
-      <div class="lb-label">친구에게 받은 방 코드</div>
+      <div class="lb-label">친구에게 받은 방 코드 4자리</div>
       <div class="lb-code4" data-target="room-input" data-label="방 코드"></div>
       <input type="hidden" id="room-input">
       <div id="join-error" role="alert"></div>
+      <div id="join-keypad" role="group" aria-label="방 코드 숫자판" hidden>
+        <button type="button">1</button><button type="button">2</button><button type="button">3</button>
+        <button type="button">4</button><button type="button">5</button><button type="button">6</button>
+        <button type="button">7</button><button type="button">8</button><button type="button">9</button>
+        <button type="button" data-key="paste">붙여넣기</button><button type="button">0</button>
+        <button type="button" data-key="erase" aria-label="한 자리 지우기">
+          <svg class="room-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-7-7zM12 9l6 6m0-6-6 6"/></svg>
+        </button>
+      </div>
       <label class="lb-check"><input type="checkbox" id="spectator-mode-checkbox"> 관전으로 참가</label>
-      <button id="btn-join-room" class="lb-big green" style="margin-top:12px;">참가하기</button>
+      <button id="btn-join-room" class="lb-big green">참가하기</button>
     </div>
 
     <!-- 방 만들기: 아래에서 올라오는 설정 창. 칩은 숨겨 둔 select의 값을 바꾼다 -->
@@ -2027,10 +2036,10 @@ function setSheet(which) {
     sheetOpener.focus({preventScroll:true});
     sheetOpener = null;
   }
-  // 폰 키보드가 뜨려면 누른 그 순간에 바로 포커스해야 한다
   if (which === 'join') {
+    joinSheet.scrollTop = 0;
     const boxes = [...joinSheet.querySelectorAll('.lb-code4 input')];
-    (boxes.find(b => !b.value) || boxes[3]).focus({ preventScroll: true });
+    (boxes.find(b => !b.value) || boxes[0]).focus({ preventScroll: true });
   }
 }
 function rollRoomCode() { createCodeInput.value = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); codeBoxRender['create-room-input'](); }
@@ -2071,16 +2080,56 @@ document.querySelectorAll('.lb-code4').forEach(wrap => {
     return b;
   });
   const collect = () => { hidden.value = boxes.map(b => b.value).join(''); };
+  const isJoin = hidden.id === 'room-input';
+  const keypad = document.getElementById('join-keypad');
+  let cursor = 0;
+  function focusBox(i) {
+    boxes[i].focus({preventScroll:true});
+    if (!boxes[i].readOnly) boxes[i].select();
+  }
+  function erase(i) {
+    const at = boxes[i].value ? i : Math.max(0, i - 1);
+    boxes[at].value = '';
+    focusBox(at);
+    joinError.textContent = '';
+    collect();
+  }
   function writeDigits(index, digits) {
     // 목록에서 앞 두 칸이 채워져 있어도 전체 코드는 첫 칸부터 붙여 넣는다.
     const start = digits.length === 4 ? 0 : index;
     const chunk = digits.slice(0, 4 - start);
     [...chunk].forEach((d,k) => { boxes[start+k].value = d; });
-    const next = boxes[Math.min(3,start+chunk.length)];
-    next.focus();
-    next.select();
+    focusBox(Math.min(3,start+chunk.length));
     collect();
     joinError.textContent = '';
+  }
+  if (isJoin) {
+    // 작은 화면에서는 입력칸이 네이티브 키보드나 iOS 선택 메뉴를 열지 않는다.
+    const compact = matchMedia('(max-width: 959px), (max-height: 500px), (pointer: coarse)');
+    const syncKeypad = () => {
+      keypad.hidden = !compact.matches;
+      boxes.forEach(box => {
+        box.readOnly = compact.matches;
+        box.inputMode = compact.matches ? 'none' : 'numeric';
+      });
+    };
+    syncKeypad();
+    compact.addEventListener('change', syncKeypad);
+    keypad.addEventListener('click', async e => {
+      const key = e.target.closest('button');
+      if (!key) return;
+      if (key.dataset.key === 'erase') return erase(cursor);
+      if (key.dataset.key !== 'paste') return writeDigits(cursor,key.textContent);
+      try {
+        const text = await navigator.clipboard.readText();
+        if (!joinSheet.classList.contains('open')) return;
+        const digits = text.replace(/\D/g,'');
+        if (digits.length === 4) writeDigits(0,digits);
+        else joinError.textContent = '방 코드 네 자리를 복사해 주세요.';
+      } catch {
+        joinError.textContent = '붙여넣을 수 없어요. 아래 숫자판으로 입력해 주세요.';
+      }
+    });
   }
   boxes.forEach((b, i) => {
     b.addEventListener('paste', event => {
@@ -2097,10 +2146,17 @@ document.querySelectorAll('.lb-code4').forEach(wrap => {
       collect();
     });
     b.addEventListener('keydown', e => {
-      if (e.key === 'Backspace' && !b.value && boxes[i - 1]) { boxes[i - 1].value = ''; boxes[i - 1].focus(); collect(); e.preventDefault(); }
-      if (e.key === 'Enter' && wrap.dataset.target === 'room-input') joinByCode();
+      if (b.readOnly && /^\d$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        writeDigits(i,e.key);
+      }
+      if (e.key === 'Backspace' && (b.readOnly || !b.value)) { e.preventDefault(); erase(i); }
+      if (e.key === 'Enter' && isJoin) joinByCode();
     });
-    b.addEventListener('focus', () => b.select());
+    b.addEventListener('focus', () => {
+      cursor = i;
+      if (!b.readOnly) b.select();
+    });
   });
   codeBoxRender[wrap.dataset.target] = () => boxes.forEach((b, i) => { b.value = hidden.value[i] || ''; });
 });
