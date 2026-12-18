@@ -20,7 +20,7 @@ const rules = [
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const tile = (num, revealed = false) => ({num, color:'black', id:'b_tile_' + num, revealed});
 
-function setup(n = 2, tileSetting = 'auto', gameMode = 'solo') {
+function setup(n = 2, tileSetting = 'auto', gameMode = n >= 5 ? 'expanded' : 'classic') {
   const players = {};
   for (let i = 0; i < n; i++) players['p'+i] = {name:'P'+i, team:i%2 ? 'B':'A', hand:[tile(i)]};
   const room = {gameState:'playing', hostId:'p0', turnIndex:0, gameMode, tileSetting, players};
@@ -68,6 +68,20 @@ for (const n of [2,3,4,5,6]) for (const size of ['auto','3','4','5']) {
     }
     assert.equal(all.length, 26);
     assert.equal(new Set(all.map(t=>t.id)).size, 26);
+  });
+}
+for (const [mode,min,max] of [['classic',2,4],['expanded',5,6],['team',4,4],['solo',2,6]]) {
+  test(mode + ' 방의 최소·최대 인원과 시작 제한', async () => {
+    for (let n = 1; n <= 7; n++) {
+      const g = setup(n,'auto',mode);
+      g.room.gameState = 'waiting';
+      assert.equal(g.roomCapacity(g.room),max);
+      assert.equal(g.minimumPlayers(mode),min);
+      assert.equal(g.roomCapacity({...g.room,tileSetting:'5'}),Math.min(5,max));
+      g.handleStartGame();
+      await tick();
+      assert.equal(g.room.gameState,n >= min && n <= max ? 'playing' : 'waiting',mode+' '+n+'명');
+    }
   });
 }
 test('3대1 팀으로 시작 불가', async () => {

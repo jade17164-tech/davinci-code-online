@@ -138,7 +138,7 @@ function seedTree(n) {
   }
   return { users, rooms: { [ROOM]: {
     // 'beginner'는 알림을 창 대신 기록 목록으로 보여준다. 기본값이면 매 행동마다 알림창이 보드를 가린다.
-    gameState: 'waiting', hostId: 'p0', gameMode: cfg.team ? 'team' : 'solo', tileSetting: cfg.tiles, logMode: 'beginner',
+    gameState: 'waiting', hostId: 'p0', gameMode: cfg.team ? 'team' : n >= 5 ? 'expanded' : 'classic', tileSetting: cfg.tiles, logMode: 'beginner',
     turnIndex: 0, lastLog: '대기실 생성', players,
   } } };
 }

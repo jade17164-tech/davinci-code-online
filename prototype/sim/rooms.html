@@ -40,7 +40,7 @@ for (const name of ['app','auth','database']) {
 if (/gstatic\.com\/firebasejs|from\s+["']https?:/.test(html)) throw new Error('외부 모듈이 있어 중단합니다.');
 const names = ['여행하는 오징어','푸른 고양이','달빛 곰','바다 토끼','햇살 가득한 나무늘보','느긋한 거북이'];
 const users = Object.fromEntries(names.map((nickname,i)=>['u'+i,{nickname,username:'sim'+i,wins:12,totalGames:21}]));
-function room(ids,gameMode='solo',tileSetting='auto') {
+function room(ids,gameMode='classic',tileSetting='auto') {
   const players = Object.fromEntries(ids.map((id,i)=>['p'+id,{name:names[id],accountId:'u'+id,team:i%2?'B':'A',isHost:!i}]));
   return {players,hostId:'p'+ids[0],gameMode,tileSetting,gameState:'waiting',turnIndex:0,logMode:'beginner',
     chats:Object.fromEntries(ids.slice(1,3).map((id,i)=>['m'+i,{sender:names[id],senderId:'p'+id,text:i?'네, 시작해요!':'다들 준비됐나요?',type:'all',time:i}]))};
@@ -60,8 +60,8 @@ async function load(){
     a.hash=view;
     a.setAttribute('aria-current',a.search===(mobile?'?device=mobile':'?device=desktop'));
   });
-  const rooms={solo_auto_1720:room([2,1]),team_auto_2406:room([3,4,5],'team'),solo_4_8319:room([1],'solo','4')};
-  const key=team?'team_auto_2406':'solo_auto_1720';
+  const rooms={classic_auto_1720:room([2,1]),team_auto_2406:room([3,4,5],'team'),expanded_auto_8319:room([1,3,4,5],'expanded')};
+  const key=team?'team_auto_2406':'classic_auto_1720';
   const session={currentRoomKey:key,rawRoomCode:team?'2406':'1720',myPlayerId:'p0',myNickname:names[0],isHost:true,isSpectator:false,accountId:'u0'};
   const resume=view==='waiting'||team||view==='play';
   if(resume) rooms[key]=team?room([0,1,2,3],'team'):room([0,1,2]);

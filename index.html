@@ -629,7 +629,7 @@ body.in-lobby .game-container { max-width: 440px; }
 </style>
 <link rel="stylesheet" href="guide.css?v=choices3">
 <link rel="stylesheet" href="login.css?v=06448d8">
-<link rel="stylesheet" href="rooms.css?v=5">
+<link rel="stylesheet" href="rooms.css?v=6">
 <link rel="stylesheet" href="desktop.css?v=1" media="(min-width:960px) and (min-height:501px)">
 <link rel="stylesheet" href="play.css?v=rack3">
 </head>
@@ -785,9 +785,13 @@ body.in-lobby .game-container { max-width: 440px; }
       <section class="create-mode">
         <h4 id="mode-title">게임 모드</h4>
         <div class="lb-chips" data-for="game-mode-select" role="group" aria-labelledby="mode-title">
-          <button type="button" data-value="solo">
+          <button type="button" data-value="classic">
             <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-1a8 7 0 0 1 16 0v1"/></svg>
-            <span>개인전<small id="solo-limit">2~6명</small></span>
+            <span>기본 개인전<small>2~4명</small></span>
+          </button>
+          <button type="button" data-value="expanded">
+            <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.5"/><path d="M6 21v-2a6 6 0 0 1 12 0v2M5 5a3 3 0 0 0 0 6m14-6a3 3 0 0 1 0 6M1 19v-1a5 5 0 0 1 4-5m18 6v-1a5 5 0 0 0-4-5"/></svg>
+            <span>확장 개인전<small id="expanded-limit">5~6명</small></span>
           </button>
           <button type="button" data-value="team">
             <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.7"/><path d="M2 20a7 7 0 0 1 14 0M15 4a3.5 3.5 0 0 1 0 7m2 3q5 1 5 6"/></svg>
@@ -816,7 +820,8 @@ body.in-lobby .game-container { max-width: 440px; }
       </label>
       <button id="btn-create-room" type="button">방 만들기</button>
       <select id="game-mode-select" hidden>
-        <option value="solo">개인전 (2~6인)</option>
+        <option value="classic">기본 개인전 (2~4명)</option>
+        <option value="expanded">확장 개인전 (5~6명)</option>
         <option value="team">2:2 팀전 (4인 전용)</option>
       </select>
       <select id="tile-count-select" hidden>
@@ -1720,11 +1725,18 @@ function roomFace(nickname) {
   </span>`;
 }
 
+// solo는 업데이트 전에 만든 개인전이다. 새 방에는 선택지로 제공하지 않는다.
+const ROOM_MODES = {classic:'기본 개인전', expanded:'확장 개인전', team:'2:2 팀전', solo:'기존 개인전'};
+const ROOM_TILES = ['auto', '3', '4', '5'];
+let activeRoomKeys = [];
 function renderRoomList(allRooms) {
   const list = document.getElementById('room-list');
-  const keys = Object.keys(allRooms).filter(key =>
-    /^(solo|team)_(auto|3|4|5)_\d{4}$/.test(key) && allRooms[key] && !isZombieRoom(allRooms[key])
-  ).sort();
+  const keys = Object.keys(allRooms).filter(key => {
+    const parts = key.split('_');
+    return parts.length === 3 && Object.hasOwn(ROOM_MODES, parts[0]) && ROOM_TILES.includes(parts[1])
+      && /^\d{4}$/.test(parts[2]) && allRooms[key] && !isZombieRoom(allRooms[key]);
+  }).sort();
+  activeRoomKeys = keys;
   document.getElementById('room-count').textContent = keys.length;
   if (!keys.length) {
     list.innerHTML = '<div class="room-list-empty">아직 열린 방이 없어요. 첫 방을 만들어 보세요.</div>';
@@ -1744,7 +1756,7 @@ function renderRoomList(allRooms) {
     row.className = 'room-row';
     row.innerHTML = `${roomFace(name)}
       <span class="room-details"><strong>${esc(name)}의 방</strong>
-        <small>${mode === 'team' ? '2:2 팀전' : '개인전'} · ${maskRoomCode(code)} · 타일 ${tiles === 'auto' ? '자동' : esc(tiles)+'장'}</small>
+        <small>${ROOM_MODES[mode]} · ${maskRoomCode(code)} · 타일 ${tiles === 'auto' ? '자동' : esc(tiles)+'장'}</small>
       </span>
       <span class="room-cap">${count} / ${max}<small>${playing ? '게임 중' : full ? '가득 참' : ''}${spectators ? ' 관전 '+spectators : ''}</small></span><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg> `;
     row.addEventListener('click', () => {
@@ -2055,19 +2067,18 @@ document.querySelectorAll('.lb-code4').forEach(wrap => {
   });
   codeBoxRender[wrap.dataset.target] = () => boxes.forEach((b, i) => { b.value = hidden.value[i] || ''; });
 });
-// 방을 찾다가 설정이 바뀐 경우에도 화면과 실제 생성 옵션을 일치시킨다.
 function renderCreateOptions() {
   createSheet.querySelectorAll('.lb-chips').forEach(group => {
     const value = document.getElementById(group.dataset.for).value;
     group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === value)));
   });
   const tileSetting = document.getElementById('tile-count-select').value;
-  const team = document.getElementById('game-mode-select').value === 'team';
-  document.getElementById('solo-limit').textContent = '2~' + roomCapacity({gameMode:'solo', tileSetting}) + '명';
-  const count = players => startTileCountFor({tileSetting}, players) + '장';
-  document.getElementById('tile-summary').textContent = team || tileSetting !== 'auto'
-    ? '한 명당 ' + count(4)
-    : '2~4명은 ' + count(4) + ' · 5~6명은 ' + count(5);
+  const gameMode = document.getElementById('game-mode-select').value;
+  const fiveOnly = roomCapacity({gameMode:'expanded', tileSetting}) === 5;
+  document.getElementById('expanded-limit').textContent = fiveOnly ? '5명 전용' : '5~6명';
+  const count = startTileCountFor({tileSetting}, minimumPlayers(gameMode));
+  document.getElementById('tile-summary').textContent = gameMode === 'expanded' && fiveOnly
+    ? '타일이 26장이라 5명만 가능해요' : '한 명당 ' + count + '장';
 }
 createSheet.querySelectorAll('.lb-chips').forEach(group => {
   const sel = document.getElementById(group.dataset.for);
@@ -2089,20 +2100,20 @@ document.getElementById('btn-create-room').addEventListener('click', () => {
 document.getElementById('btn-join-room').addEventListener('click', joinByCode);
 
 // 방 주소는 '모드_타일_코드'라서 같은 코드라도 설정마다 다른 방이다.
-// 코드만으로 참가할 수 있게 모든 설정 조합에서 그 코드의 방을 찾는다.
-const ROOM_MODES = ['solo', 'team'], ROOM_TILES = ['auto', '3', '4', '5'];
-function joinByCode() {
+// 실시간 목록을 이용해 설정 조합마다 별도로 조회하지 않는다.
+async function joinByCode() {
   const code = document.getElementById('room-input').value.trim();
   if (!/^\d{4}$/.test(code)) {
     joinError.textContent = '방 코드 네 자리를 모두 입력해 주세요.';
     [...joinSheet.querySelectorAll('.lb-code4 input')].find(b => !b.value)?.focus();
     return;
   }
-  const combos = ROOM_MODES.flatMap(m => ROOM_TILES.map(t => ({ m, t })));
-  Promise.all(combos.map(c => get(ref(db, `rooms/${c.m}_${c.t}_${code}`)))).then(snaps => {
-    const found = combos.filter((c, i) => {
-      const d = snaps[i].val();
-      return d && (Object.keys(d.players || {}).length > 0 || Object.keys(d.spectators || {}).length > 0);
+  const matches = () => activeRoomKeys.filter(key => key.endsWith('_' + code));
+  try {
+    if (!matches().length) renderRoomList((await get(ref(db, 'rooms'))).val() || {});
+    const found = matches().map(key => {
+      const [gameMode,tileSetting] = key.split('_');
+      return { gameMode,tileSetting };
     });
     if (!joinSheet.classList.contains('open') || document.getElementById('room-input').value !== code) return;
     if (found.length === 0) {
@@ -2110,16 +2121,12 @@ function joinByCode() {
       joinSheet.querySelector('.lb-code4 input').focus();
       return;
     }
-    const go = c => {
-      document.getElementById('game-mode-select').value = c.m;
-      document.getElementById('tile-count-select').value = c.t;
-      handleJoinRoom(false);
-    };
+    const go = c => handleJoinRoom(false, code, undefined, c);
     if (found.length === 1) return go(found[0]);
     showRoomChoice(code, found, go);
-  }).catch(() => {
+  } catch {
     if (joinSheet.classList.contains('open')) joinError.textContent = '방을 찾을 수 없어요. 연결을 확인하고 다시 눌러 주세요.';
-  });
+  }
 }
 // 같은 번호의 방이 설정만 다르게 여러 개일 때 고르게 한다
 function showRoomChoice(code, list, go) {
@@ -2130,7 +2137,7 @@ function showRoomChoice(code, list, go) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'lb-big wood';
-    b.textContent = `${c.m === 'team' ? '2:2 팀전' : '개인전'} · ${c.t === 'auto' ? '자동' : c.t + '장'}`;
+    b.textContent = `${ROOM_MODES[c.gameMode]} · ${c.tileSetting === 'auto' ? '자동' : c.tileSetting + '장'}`;
     b.addEventListener('click', () => { document.getElementById('room-choice-modal').classList.add('hidden'); go(c); });
     box.appendChild(b);
   });
@@ -2143,10 +2150,10 @@ function roomIdentity() {
   return isGuest ? { name: myNickname } : { name: myNickname, accountId: myAccountId };
 }
 
-function handleJoinRoom(hostFlag, codeOverride, spectateOverride) {
+function handleJoinRoom(hostFlag, codeOverride, spectateOverride, target) {
   rawRoomCode = (codeOverride !== undefined ? codeOverride : document.getElementById('room-input').value).trim();
-  const gameMode = document.getElementById('game-mode-select').value;
-  const tileSetting = document.getElementById('tile-count-select').value;
+  const gameMode = target?.gameMode ?? document.getElementById('game-mode-select').value;
+  const tileSetting = target?.tileSetting ?? document.getElementById('tile-count-select').value;
   const wantSpectate = spectateOverride !== undefined ? spectateOverride : document.getElementById('spectator-mode-checkbox').checked;
 
   if (!rawRoomCode) return alert("방 코드를 입력해주세요!");
@@ -2621,9 +2628,10 @@ function updateWaitingRoomUI(data) {
   isHost = (data.hostId === myPlayerId);
   const isTeamMode = data.gameMode === 'team';
 
-  document.getElementById('room-mode-info').textContent = isTeamMode ? '2:2 팀전' : '개인전';
+  document.getElementById('room-mode-info').textContent = ROOM_MODES[data.gameMode] || '개인전';
   document.getElementById('room-occupancy').textContent = pCount + ' / ' + roomCapacity(data) + '명';
-  document.getElementById('room-tile-info').innerText = ['3', '4', '5'].includes(data.tileSetting) ? `시작 타일 ${data.tileSetting}장` : '시작 타일 자동';
+  const startCount = startTileCountFor(data, Math.max(pCount, minimumPlayers(data.gameMode)));
+  document.getElementById('room-tile-info').innerText = `시작 타일 ${startCount}장`;
 
   const exit = document.getElementById('reset-waiting-btn');
   exit.title = isHost ? '방 폭파' : '나가기';
@@ -2763,16 +2771,20 @@ function handleStartGame() {
   });
 }
 
+function minimumPlayers(mode) {
+  return mode === 'expanded' ? 5 : mode === 'team' ? 4 : 2;
+}
+
 function roomCapacity(data) {
-  if (data.gameMode === 'team') return 4;
+  if (data.gameMode === 'classic' || data.gameMode === 'team') return 4;
   return data.tileSetting === '5' ? 5 : 6;
 }
 
 function startBlockReason(data) {
   const players = Object.values(data.players || {});
   const team = data.gameMode === 'team';
-  const min = team ? 4 : 2;
-  if (players.length < min) return `${min}명부터 시작할 수 있어요 (지금 ${players.length}명)`;
+  const min = minimumPlayers(data.gameMode);
+  if (players.length < min) return `${min - players.length}명 더 필요해요`;
   if (players.length > roomCapacity(data)) return `최대 ${roomCapacity(data)}명까지 가능해요. 관전으로 바꿔 주세요`;
   if (team && ['A','B'].some(t => players.filter(p => p.team === t).length !== 2)) {
     return '팀을 2명씩 맞춰 주세요';
