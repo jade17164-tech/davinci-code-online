@@ -1,7 +1,7 @@
 // node --test prototype/sim/invite.test.cjs
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {newInviteId, parseInvite, seatInvitee} = require('../../invite.js');
+const {newInviteId, parseInvite, seatInvitee, createRoomInvite} = require('../../invite.js');
 
 const token = newInviteId();
 const invite = parseInvite('#invite=classic_auto_0123.' + token);
@@ -39,4 +39,36 @@ test('팀전은 인원이 적은 팀에 참가', () => {
   const link = parseInvite('#invite=team_auto_0123.' + token);
   const result = join({...room,gameMode:'team'},false,link);
   assert.equal(result.data.players.new.team,'B');
+});
+
+test('같은 탭에서 뒤늦게 받은 링크를 한 번만 처리하고 관전 선택에도 같은 방을 유지', async t => {
+  const elements = new Map();
+  const document = {getElementById(id) {
+    if (!elements.has(id)) elements.set(id, {
+      addEventListener(){}, showModal(){ this.open=true; }, close(){ this.open=false; }
+    });
+    return elements.get(id);
+  }};
+  const location = {hash:'', pathname:'/', search:''};
+  const history = {replaceState(){ location.hash=''; }};
+  const sessionStorage = {getItem(){}, setItem(){}, removeItem(){}};
+  for (const [key,value] of Object.entries({document,location,history,sessionStorage})) {
+    const old = Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{value,configurable:true});
+    t.after(() => old ? Object.defineProperty(globalThis,key,old) : delete globalThis[key]);
+  }
+  const entries = [];
+  const ui = createRoomInvite({accept:async (target,watch) => {
+    entries.push([target.key,watch]);
+    return watch ? 'joined' : 'full';
+  }});
+  assert.equal(ui.openPending(),false);
+  location.hash = '#invite=classic_auto_0123.' + token;
+  assert.equal(ui.readLink(),true);
+  assert.equal(ui.openPending(),true);
+  assert.equal(ui.openPending(),false);
+  await new Promise(resolve=>setImmediate(resolve));
+  await document.getElementById('invite-primary').onclick();
+  assert.deepEqual(entries,[['classic_auto_0123',false],['classic_auto_0123',true]]);
+  assert.equal(location.hash,'');
 });

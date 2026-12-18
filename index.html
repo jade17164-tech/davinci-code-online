@@ -1113,7 +1113,7 @@ body.in-lobby .game-container { max-width: 440px; }
 <script src="guide.js?v=choices3"></script>
 <script src="board3d.js?v=rack3"></script>
 <script type="module">
-import { createRoomInvite, newInviteId, seatInvitee } from './invite.js?v=1';
+import { createRoomInvite, newInviteId, seatInvitee } from './invite.js?v=2';
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getDatabase, ref, set, onValue, update, get, remove, push, onDisconnect, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import { createPresence, offlineSince } from './presence.js?v=1';
@@ -1945,6 +1945,19 @@ const roomInvite = createRoomInvite({
     return 'joined';
   }
 });
+// 같은 탭에서 초대 주소의 # 뒤만 바뀌면 페이지와 로그인 과정이 다시 실행되지 않는다.
+window.addEventListener('hashchange', () => {
+  if (!location.hash.startsWith('#invite=')) return;
+  if (stopCurrentRoom) return roomInvite.discard();
+  if (!roomInvite.readLink() || !myAccountId || lobbyScreenEl.classList.contains('hidden')) return;
+  window.gameGuide?.close();
+  document.getElementById('profile-modal').close();
+  document.getElementById('friends-modal').close();
+  if (confirmDialog.open) cancelConfirmation();
+  document.getElementById('room-choice-modal').classList.add('hidden');
+  setSheet(null);
+  roomInvite.openPending();
+});
 document.getElementById('waiting-player-list').addEventListener('click', event => {
   if (event.target.closest('.wr-invite')) roomInvite.share();
 });
@@ -1998,10 +2011,11 @@ for (let n = 0; n <= 12; n++) {
 
 const confirmDialog = document.getElementById('confirm-modal');
 confirmDialog.addEventListener('cancel', () => { confirmCallback = null; });
-document.getElementById('confirm-cancel-btn').addEventListener('click', () => {
+function cancelConfirmation() {
   confirmCallback = null;
   confirmDialog.close();
-});
+}
+document.getElementById('confirm-cancel-btn').addEventListener('click', cancelConfirmation);
 document.getElementById('confirm-ok-btn').addEventListener('click', () => {
   const onConfirm = confirmCallback;
   confirmCallback = null;

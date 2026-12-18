@@ -98,16 +98,20 @@ export function createRoomInvite({prepare, accept}) {
   }
 
   // 브라우저 로그인으로 잠시 페이지를 떠나도 같은 탭의 초대를 한 번만 처리한다.
-  let pending = location.hash.startsWith('#invite=') ? location.hash : '';
-  try {
-    if (pending) sessionStorage.setItem(storageKey, pending);
-    else pending = sessionStorage.getItem(storageKey) || '';
-  } catch {}
-  const target = parseInvite(pending);
-  if (target) {
-    login.textContent = '로그인하면 ' + target.code + '번 방에 입장해요.';
-    login.hidden = false;
+  let pending = '';
+  function readLink() {
+    if (busy) return false;
+    pending = location.hash.startsWith('#invite=') ? location.hash : '';
+    try {
+      if (pending) sessionStorage.setItem(storageKey, pending);
+      else pending = sessionStorage.getItem(storageKey) || '';
+    } catch {}
+    const target = parseInvite(pending);
+    login.hidden = !target;
+    if (target) login.textContent = '로그인하면 ' + target.code + '번 방에 입장해요.';
+    return !!pending;
   }
+  readLink();
   function discard() {
     pending = '';
     login.hidden = true;
@@ -117,7 +121,7 @@ export function createRoomInvite({prepare, accept}) {
     }
   }
 
-  async function enter(spectate = false) {
+  async function enter(target, spectate = false) {
     show('초대받은 방', target.code + '번 방에 입장하고 있어요.', '');
     try {
       const status = await accept(target, spectate);
@@ -125,19 +129,20 @@ export function createRoomInvite({prepare, accept}) {
       if (status === 'duplicate') return show('이미 참가한 방이에요', '먼저 입장한 화면에서 계속 플레이해 주세요.');
       if (status === 'playing' || status === 'full') {
         return show(status === 'full' ? '방이 가득 찼어요' : '이미 게임이 시작됐어요',
-          '관전자로 입장할까요?', '관전하기', () => enter(true), '취소');
+          '관전자로 입장할까요?', '관전하기', () => enter(target,true), '취소');
       }
       show('초대가 만료됐어요', '친구에게 새 초대 링크를 요청해 주세요.');
     } catch {
-      show('방에 들어가지 못했어요', '연결을 확인하고 다시 시도해 주세요.', '다시 시도', () => enter(spectate), '취소');
+      show('방에 들어가지 못했어요', '연결을 확인하고 다시 시도해 주세요.', '다시 시도', () => enter(target,spectate), '취소');
     }
   }
   function openPending() {
     if (!pending) return false;
+    const target = parseInvite(pending);
     discard();
-    if (target) enter();
+    if (target) enter(target);
     else show('초대 링크를 확인해 주세요', '친구에게 받은 링크를 다시 열어 주세요.');
     return true;
   }
-  return { share, openPending, discard };
+  return { share, readLink, openPending, discard };
 }
