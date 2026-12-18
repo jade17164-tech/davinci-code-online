@@ -30,10 +30,10 @@ async function until(test, desc) {
     await new Promise(r => setTimeout(r,50));
   }
 }
-async function openGame(html, delayed, flat) {
+async function openGame(html, delayed, flat, signedOut = false) {
   window.__server.reset({users:{guideQA:{nickname:'대시',username:'qa',wins:0,totalGames:0}}});
   const head = '<head><base href="' + new URL('../../',location.href).href + '">' +
-    '<script>window.__cfg={uid:"guideQA",name:"대시"};' +
+    '<script>window.__cfg={uid:"guideQA",name:"대시",signedOut:'+signedOut+'};' +
     'window.addEventListener("error", e=>parent.recordError(e.message));' +
     'window.addEventListener("unhandledrejection", e=>parent.recordError(String(e.reason)));' +
     'Object.defineProperty(window,"localStorage",{value:parent.testStore});' +
@@ -51,6 +51,7 @@ button.onclick = async () => {
   button.disabled = true;
   count = 0;
   errors = [];
+  window.__server.log = (_, message, kind) => { if (kind === 'err') errors.push(message); };
   result.textContent = '';
   result.dataset.state = 'running';
   const saved = new Map();
@@ -67,7 +68,7 @@ button.onclick = async () => {
     find('#guide-actions .primary').click();
     frame.contentWindow.finishLogin();
     await until(()=>!find('#lobby-screen').classList.contains('hidden'),'로그인 지연');
-    check(!find('#rules-modal').open && !find('#guide-stage').hidden && find('#guide-actions').children.length===3,
+    check(!find('#rules-modal').open && !find('#guide-stage').hidden && find('#guide-actions .primary'),
       '연습 중 로그인 완료 시 빈 창이 뜨지 않음');
     const gl = find('#guide-gl');
     if (!gl.hidden) {
@@ -79,22 +80,37 @@ button.onclick = async () => {
         check(gl.hidden && find('#dash-hello').hidden,'3D 중단 시 2D 전환');
       }
     }
-    find('#guide-actions .primary').click();
-    check(find('#guide-stage').classList.contains('paused'),'일시정지');
-    find('#guide-actions .primary').click();
-    check(!find('#guide-stage').classList.contains('paused'),'계속 보기');
-    find('#close-rules-btn').click();
-    check(!find('.game-container').inert && find('#guide-stage').hidden,'닫으면 로비 조작 가능');
+    find('#guide-skip').click();
+    check(!find('.game-container').inert && find('#guide-stage').hidden &&
+      saved.get('davinci_guide_guideQA') === 'skip','건너뛰면 선택을 기억하고 로비로 복귀');
     saved.clear();
     await openGame(html,false,true);
     await until(()=>find('#rules-modal').open,'첫 방문 질문 누락');
     find('#guide-actions .primary').click();
-    for (let i=0;i<4;i++) find('#guide-actions button:last-child').click();
-    check(!find('#guide-flat').hidden && find('#guide-flat .mark')?.textContent==='+','3D 미지원 시 배치 위치 표시');
-    for (let i=0;i<6;i++) find('#guide-actions button:last-child').click();
-    check(find('#guide-stage').classList.contains('complete'),'연속 입력으로 10장면 완료');
+    check(!find('#guide-flat').hidden && !find('#guide-flat span'),'3D 미지원 기기에서도 빈 판으로 시작');
+    async function step(n, selector) {
+      await until(()=>find('#guide-step').textContent.endsWith(' '+n+' / 11') && find(selector), n+'단계 '+selector);
+      find(selector).click();
+    }
+    await step(1,'#guide-actions .primary');
+    await step(2,'[data-slot="0"]');
+    await step(3,'[data-slot="2"]');
+    await step(4,'[data-slot="0"]');
+    await step(5,'#guide-flat [data-color="white"]');
+    await step(6,'[data-slot="3"]');
+    await step(7,'#guide-flat [data-target]');
+    const key = n => find('#guide-guess button:nth-child('+(n+1)+')');
+    key(3).click();
+    check(key(3).disabled && !key(4).disabled,'틀린 숫자를 제외하고 다시 도전');
+    key(4).click();
+    await step(8,'#guide-actions .primary');
+    await step(9,'#guide-flat [data-color="black"]');
+    await step(10,'[data-slot="2"]');
+    await step(11,'#guide-flat [data-target]');
+    key(5).click();
+    check(find('#guide-stage').classList.contains('complete'),'직접 배치하고 추리해 11단계 완료');
     find('#guide-actions button').click();
-    check(find('#guide-step').textContent.includes('1 / 10'),'처음부터 다시 보기');
+    check(find('#guide-step').textContent.includes('1 / 11'),'처음부터 다시 보기');
     find('#close-rules-btn').click();
     saved.clear();
     await openGame(html,false,false);
@@ -104,6 +120,34 @@ button.onclick = async () => {
     await openGame(html,false,false);
     await until(()=>!find('#lobby-screen').classList.contains('hidden'),'재방문 로비 누락');
     check(!find('#rules-modal').open,'이미 답한 계정에 다시 묻지 않음');
+    await openGame(html,false,true,true);
+    const guest = find('#btn-guest-login');
+    guest.hidden = false; // 가상 인증에서만 게스트 기능을 켠다.
+    await until(()=>!guest.disabled,'게스트 초기화 실패');
+    guest.click();
+    await until(()=>find('#rules-modal').open,'게스트 첫 방문 안내 누락');
+    find('#guide-actions button:last-child').click();
+    const name = find('#account-bar .nm').textContent;
+    check(name.startsWith('게스트 ') && find('#account-bar .st').textContent.includes('저장되지'),
+      '임시 이름과 전적 미저장 표시');
+    find('#btn-logout').click();
+    find('#confirm-ok-btn').click();
+    await until(()=>!find('#auth-screen').classList.contains('hidden') && !guest.disabled,'로그아웃 실패');
+    guest.click();
+    await until(()=>!find('#lobby-screen').classList.contains('hidden'),'게스트 재입장 실패');
+    check(!find('#rules-modal').open && find('#account-bar .nm').textContent === name,'같은 게스트로 다시 접속');
+    find('#btn-open-create').click();
+    find('#btn-create-room').click();
+    await until(()=>find('.wr-seat.me'),'게스트 방 생성 실패');
+    const room = () => Object.values(window.__server.tree.rooms || {})[0];
+    const first = seats => Object.values(seats || {})[0];
+    check(first(room().players).name === name && !first(room().players).accountId,'게스트 방 생성과 회원 프로필 분리');
+    find('#btn-toggle-spectator').click();
+    await until(()=>first(room().spectators)?.name === name && window.__server.quiet(),'게스트 관전 전환 실패');
+    find('#btn-toggle-spectator').click();
+    await until(()=>first(room().players)?.name === name && window.__server.quiet(),'게스트 선수 복귀 실패');
+    check(!JSON.stringify(room()).includes('temporaryGuest') &&
+      Object.keys(window.__server.tree.users).join() === 'guideQA','관전과 선수 전환 후 임시 계정 정보 미기록');
     check(!errors.length,'스크립트 오류 없음 ' + errors.join(', '));
     result.dataset.state='pass';
   } catch(e) {

@@ -9,7 +9,7 @@ window.createDash = function(player) {
   let nod = 0, gaze = 0, gesture = 0, volume = 0, frozen = false;
   let samples, lastSrc, table, root, up, target;
   let distance = 0, direction = .65, waveAmount = 0;
-  let hitArea, helloUntil = 0;
+  let hitArea, helloUntil = 0, onLogin = false;
   const confetti = [];
   const clamp = n => Math.max(0,Math.min(1,n));
   const sin = Math.sin;
@@ -137,6 +137,10 @@ window.createDash = function(player) {
     Body.rotation.y = .21 + .12*sin(t*1.55) + looking*gaze*.32 - (listen ? .19 : 0);
     Body.rotation.x = -.025 - .115*gesture + .05*volume + .044*sin(t*3.3);
     Body.rotation.z = .12 + .052*sin(t*1.9) + .12*nod + (listen ? .10 : 0);
+    if (onLogin) {
+      Body.rotation.z = -.05 + .052*sin(t*2);
+      Body.rotation.y = .29 + .09*sin(t*1.6);
+    }
     if (table) {
       Body.rotation.x -= .37;
       Body.rotation.y += .15;
@@ -149,12 +153,17 @@ window.createDash = function(player) {
     }
     const blink = Math.max(.055, clamp(Math.abs((t+1.25)%3.27-1.63)*10));
     EyeL.scale.y = blink;
-    EyeR.scale.y = (found && nod > .74) || (table && helloUntil-time > .76) ? .1 : blink;
+    EyeR.scale.y = (found && nod > .74) || (table && helloUntil-time > .76)
+      || (onLogin && moving && Math.abs(helloUntil-time-1.1)<.07) ? .1 : blink;
     LookL.position.x = LookR.position.x = .022 + looking*gaze*.107;
     LookL.position.y = LookR.position.y = -.055 + gesture*.051;
     BrowL.position.y = .65 + .044*volume + .10*nod;
     BrowR.position.y = .722 + .039*sin(t*3) + .063*gaze;
     Mouth.scale.y = .46 + volume*1.31;
+    if (onLogin) {
+      LookL.position.x = LookR.position.x = .02 + .086*sin(t*1.34);
+      Mouth.scale.y = .69 + .23*wave;
+    }
     Mouth.scale.x = 1.02 - volume*.20 + nod*.07;
     Hand.rotation.z = -.05 + .094*sin(t*3.7) - gesture*.16 + .27*nod;
     Hand.rotation.y = -.28 + .24*sin(t*2.1);
@@ -185,7 +194,11 @@ window.createDash = function(player) {
     if (now-last >= 1000/32 || !last) {
       const size = Math.min(512,Math.ceil(host.clientWidth*Math.min(2.5, Math.max(1.5,devicePixelRatio))));
       if (canvas.width !== size) renderer.setSize(size,size,false);
-      if (!reduced.matches || !last) pose(Math.min((now-last)/1000,.08));
+      if (!reduced.matches || !last) {
+        const dt = reduced.matches ? 0 : Math.min((now-last)/1000,.08);
+        const greeting = onLogin ? (reduced.matches ? .8 : clamp((helloUntil-time)*3)) : 0;
+        pose(dt, 0, greeting);
+      }
       renderer.render(world,camera);
       host.classList.add('dash-ready');
       last = now;
@@ -273,7 +286,7 @@ window.createDash = function(player) {
   return {
     leave,
     wave() {
-      if (table && !frozen && !reduced.matches) helloUntil = time + 1.16;
+      if ((table || onLogin) && !frozen && !reduced.matches) helloUntil = time + (onLogin ? 1.7 : 1.16);
     },
     aim(pos) { target = pos; },
     show(target, number = 0, nextTable = null, button = null) {
@@ -282,6 +295,9 @@ window.createDash = function(player) {
       if (table !== nextTable) leave();
       if (host !== target) {
         host?.classList.remove('dash-ready');
+        onLogin = target.id === 'auth-dash';
+        helloUntil = onLogin ? time + 1.9 : 0;
+        last = 0;
         host = target;
         host.appendChild(canvas);
       }

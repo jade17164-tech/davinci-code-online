@@ -10,12 +10,36 @@
   const scene = id('guide-scene');
   const actions = id('guide-actions');
   const voice = id('guide-voice');
+  const skip = id('guide-skip');
   const progress = id('guide-progress');
   const player = new Audio();
   const dash = window.createDash?.(player);
   const mascot = shell.querySelector('.guide-mascot');
   const hello = id('dash-hello');
   hello.onclick = () => dash?.wave();
+  const loginDash = id('auth-dash');
+  const secret = id('auth-secret');
+  loginDash.onclick = () => dash?.wave();
+  secret.onclick = () => {
+    const reveal = secret.getAttribute('aria-pressed') !== 'true';
+    secret.textContent = reveal ? '7' : '?';
+    secret.setAttribute('aria-pressed', String(reveal));
+    secret.setAttribute('aria-label', reveal ? '7 다시 숨기기' : '숨은 숫자 보기');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      secret.animate([{scale:'1'}, {scale:'1.13'}, {scale:'1'}], {duration:340});
+    }
+    dash?.wave();
+  };
+
+  // 설명창과 연습판이 닫히면 같은 대시를 다시 로그인 화면에 놓는다.
+  function showLoginDash() {
+    if (!dialog.open && stage.hidden && !id('auth-screen').classList.contains('hidden')) {
+      dash?.show(loginDash);
+    }
+  }
+  new MutationObserver(showLoginDash).observe(id('auth-screen'), {attributes:true, attributeFilter:['class']});
+  dialog.addEventListener('close', showLoginDash);
+  showLoginDash();
   const heard = new Set();
   let table, welcomeKey, coaching, beforeLogin, lastFocus;
   let current = -1, frame, elapsed, lastTime, marker, cue, choices, state;
@@ -114,12 +138,21 @@
       board.hidden = stage.hidden = true;
       document.querySelector('.game-container').inert = false;
       dialog.append(shell);
-      voice.hidden = progress.hidden = true;
+      skip.hidden = voice.hidden = progress.hidden = true;
       lastFocus?.focus({preventScroll:true});
+      showLoginDash();
     }
     dialog.close();
   }
   id('close-rules-btn').onclick = close;
+  skip.onclick = () => {
+    if (current < 0) return;
+    coaching = false;
+    heard.clear();
+    if (!id('auth-screen').classList.contains('hidden')) beforeLogin = 'skip';
+    else if (welcomeKey) save(welcomeKey, 'skip');
+    close();
+  };
   document.addEventListener('keydown', event => {
     if (stage.hidden) return;
     if (event.key === 'Escape') guessing ? selectNumber(false) : close();
@@ -458,7 +491,7 @@
     guessing = false;
     pad.hidden = true;
     stage.classList.remove('guessing', 'complete');
-    voice.hidden = progress.hidden = false;
+    skip.hidden = voice.hidden = progress.hidden = false;
     labelVoice();
     controls();
     const {sound, heading, message} = scenes[index];
@@ -477,7 +510,8 @@
 
   function finish() {
     cancelAnimationFrame(frame);
-    if (!id('auth-screen').classList.contains('hidden')) beforeLogin = true;
+    skip.hidden = true;
+    if (!id('auth-screen').classList.contains('hidden')) beforeLogin = 'learn';
     current = -1;
     title.textContent = '대시  ·  정답!';
     line.textContent = '검은 5를 맞혔어요! 실전에서는 더 추리하거나 턴을 넘길 수 있어요.';
@@ -524,16 +558,18 @@
 
   function welcome(uid, resuming = false) {
     const key = 'davinci_guide_' + uid;
-    if (key === welcomeKey) return;
+    // 로그아웃한 동안 연습을 건너뛰었다면 같은 계정으로 돌아와도 선택을 반영한다.
+    if (key === welcomeKey && !beforeLogin) return;
     welcomeKey = key;
     heard.clear();
     // 자동 로그인 응답보다 먼저 연습을 연 경우, 대사와 버튼이 이미 연습판으로 이동했다.
     // 그 위에 빈 첫 방문 창을 열지 않고 진행 중인 연습을 이어간다.
-    const learning = beforeLogin || !stage.hidden;
-    if (learning) save(key,'learn');
-    coaching = learning || read(key) === 'learn';
-    beforeLogin = false;
-    if (resuming || coaching || read(key) || dialog.open) return;
+    const choice = stage.hidden ? beforeLogin : 'learn';
+    if (choice) save(key, choice);
+    beforeLogin = null;
+    const preference = choice || read(key);
+    coaching = preference === 'learn';
+    if (resuming || preference || dialog.open) return;
     show('다빈치 코드를 해보셨나요?', '저는 조커 탐정 대시예요. 첫 타일부터 직접 놓고 상대 패를 맞혀 볼까요? 막히면 제가 도와드릴게요!', '첫 방문');
     button('아니요, 처음이에요', () => {
       coaching = true;

@@ -140,22 +140,6 @@ button:disabled { background: #4a4a4a !important; color: #8a8a8a !important; bor
 .btn-lobby-return { background: radial-gradient(circle at 30% 25%, #5be08a, var(--emerald) 65%, var(--emerald-dark)); border-bottom: 4px solid #062815; color: #eafff0; font-size: 14px; width: 100%; padding: 13px; margin-top: 10px; display: none; }
 
 /* 구글 로그인 버튼은 구글 브랜드 가이드에 맞춰 흰 바탕 + 회색 테두리로 둔다 */
-.btn-google {
-  background: #fff;
-  color: #3c4043;
-  border: 1px solid #dadce0;
-  border-bottom: 4px solid #bdc1c6;
-  font-size: 14px;
-  width: 100%;
-  padding: 11px;
-  margin-top: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  text-shadow: none;
-}
-.btn-google svg { width: 18px; height: 18px; flex-shrink: 0; }
 
 .auth-divider {
   display: flex;
@@ -601,8 +585,8 @@ body.in-game.board3d #btn-return-lobby { position: fixed; left: 50%; bottom: 70p
 /* ---- 로비 (A: 메인 메뉴형) ---- */
 body.in-lobby h1 { display: none; }
 body.in-lobby .game-container { max-width: 440px; }
-#lobby-screen, #auth-screen { display: flex; flex-direction: column; min-height: calc(100dvh - 20px); padding: 14px 18px 22px; overflow: hidden; }
-#lobby-screen.hidden, #auth-screen.hidden { display: none; }
+#lobby-screen { display: flex; flex-direction: column; min-height: calc(100dvh - 20px); padding: 14px 18px 22px; overflow: hidden; }
+#lobby-screen.hidden { display: none; }
 .lb-top { display: flex; align-items: center; gap: 8px; }
 .lb-prof { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 999px; cursor: pointer;
   background: rgba(0,0,0,.35); border: 1px solid rgba(240,215,140,.25); text-align: left; font-size: 14px; font-weight: 900; color: var(--gold-light); }
@@ -710,10 +694,6 @@ body.in-lobby .game-container { max-width: 440px; }
 #waiting-screen .chat-container { margin-top: 0; background: rgba(20,12,6,.6); border: 1px solid rgba(240,215,140,.2); border-radius: 14px; box-shadow: none; }
 #waiting-screen .chat-messages { min-height: 60px; max-height: 110px; }
 #waiting-screen .chat-msg { background: rgba(255,255,255,.08); color: #eadfc6; }
-.lb-big.btn-google { display: flex; color: #3c4043; text-shadow: none; box-shadow: 0 5px 0 #b9b2a3, 0 10px 18px rgba(0,0,0,.35); }
-.lb-big.btn-google svg { width: 22px; height: 22px; }
-.lb-link { margin: 14px 0 0; text-align: center; font-size: 14px; font-weight: 800; color: #e8d6ae; }
-.lb-link b { color: var(--gold); text-decoration: underline; cursor: pointer; }
 .lb-tabs { display: flex; gap: 4px; margin-bottom: 12px; padding: 4px; border-radius: 14px; background: rgba(0,0,0,.35); }
 .lb-tabs button { flex: 1; margin: 0; padding: 9px; border: 0; border-radius: 10px; background: none; box-shadow: none; font-size: 15px; font-weight: 900; color: #c9b48f; }
 .lb-tabs button.on { background: var(--gold); color: var(--wood-dark); text-shadow: none; }
@@ -751,16 +731,13 @@ body.in-lobby .game-container { max-width: 440px; }
   /* 로그인·로비·대기실도 가로에서 스크롤 없이 한 화면에: 왼쪽 로고(자리), 오른쪽 버튼 */
   body.in-lobby { padding: 6px 10px; }
   body.in-lobby .game-container { max-width: 860px; min-height: 0; }
-  #auth-screen, #lobby-screen, #waiting-screen { height: calc(100dvh - 12px); min-height: 0; margin: 0; padding: 10px 16px; gap: 8px 18px;
+  #lobby-screen, #waiting-screen { height: calc(100dvh - 12px); min-height: 0; margin: 0; padding: 10px 16px; gap: 8px 18px;
     display: grid; grid-template-columns: 1.15fr 1fr; align-content: stretch; }
-  #auth-screen.hidden, #lobby-screen.hidden, #waiting-screen.hidden { display: none; }
-  #auth-screen { grid-template-areas: "hero menu" "hero link"; grid-template-rows: 1fr auto; }
+  #lobby-screen.hidden, #waiting-screen.hidden { display: none; }
   #lobby-screen { grid-template-areas: "top top" "hero menu"; grid-template-rows: auto 1fr; }
-  #auth-screen .lb-hero, #lobby-screen .lb-hero { grid-area: hero; min-height: 0; }
-  #auth-screen .lb-menu, #lobby-screen .lb-menu { grid-area: menu; align-self: end; }
-  #lobby-screen .lb-menu { align-self: center; }
+  #lobby-screen .lb-hero { grid-area: hero; min-height: 0; }
+  #lobby-screen .lb-menu { grid-area: menu; align-self: center; }
   #lobby-screen .lb-top { grid-area: top; }
-  #auth-screen .lb-link { grid-area: link; margin: 0; }
   #waiting-screen { grid-template-areas: "top top" "tags side" "seats side"; grid-template-rows: auto auto 1fr; }
   #waiting-screen .lb-top { grid-area: top; }
   #waiting-screen .wr-tags { grid-area: tags; }
@@ -789,6 +766,7 @@ body.in-lobby .game-container { max-width: 440px; }
 }
 </style>
 <link rel="stylesheet" href="guide.css">
+<link rel="stylesheet" href="login.css">
 </head>
 <body>
 <script>try { const bg = localStorage.getItem('davinci_bg'); if (bg) document.documentElement.dataset.bg = bg; } catch (e) {}</script>
@@ -797,13 +775,21 @@ body.in-lobby .game-container { max-width: 440px; }
   <h1>다빈치 코드</h1>
 
   <!-- 0. 로그인 / 회원가입 화면 -->
-  <div id="auth-screen" class="card">
-    <div class="lb-hero" aria-hidden="true">
-      <span class="lb-tile b" style="left:8%;top:12%;--r:-12deg">7</span>
-      <span class="lb-tile w" style="right:10%;top:6%;--r:10deg;animation-delay:-1s">3</span>
-      <span class="lb-tile w" style="left:14%;bottom:4%;--r:8deg;animation-delay:-2s">-</span>
-      <span class="lb-tile b" style="right:12%;bottom:8%;--r:-8deg;animation-delay:-.5s">11</span>
-      <div class="lb-logo"><div class="main">DA VINCI</div><div class="sub">CODE</div><span class="gem"></span></div>
+  <div id="auth-screen">
+    <div class="auth-hero">
+      <div class="auth-scene">
+        <button type="button" id="auth-dash" aria-label="대시와 인사하기">
+          <img src="icons/joker-guide.png" alt="">
+        </button>
+        <div class="auth-tiles">
+          <span class="auth-tile black">6</span>
+          <button type="button" id="auth-secret" class="auth-tile black" aria-pressed="false" aria-label="숨은 숫자 보기">?</button>
+          <span class="auth-tile">8</span>
+        </div>
+        <div class="auth-title" role="heading" aria-level="1">
+          <span>다빈치 코드</span><small lang="en">Da Vinci Code</small>
+        </div>
+      </div>
     </div>
     <div class="lb-menu">
       <button id="btn-google-login" class="lb-big btn-google">
@@ -815,12 +801,20 @@ body.in-lobby .game-container { max-width: 440px; }
         </svg>
         Google로 시작하기
       </button>
-      <button id="btn-open-idlogin" class="lb-big green">아이디로 로그인</button>
+      <button id="btn-open-idlogin" class="lb-big">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path stroke-linecap="round" d="M4.5 21v-2a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v2"/></svg>
+        아이디로 로그인
+      </button>
+      <!-- Firebase 익명 로그인 활성화 후 hidden 해제 -->
+      <button id="btn-guest-login" class="lb-big" type="button" hidden disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16M6 10l2-6 4 1 4-1 2 6M3 16l-1-2m19 2 1-2M10 16q2-2 4 0"/><circle cx="6.5" cy="16.5" r="3.5"/><circle cx="17.5" cy="16.5" r="3.5"/></svg>
+        <span>게스트로 시작하기</span><small>전적 미저장</small>
+      </button>
     </div>
-    <p class="lb-link"><b id="auth-join-link" role="button" tabindex="0">회원가입</b> · <button type="button" id="open-rules-auth">게임 방법</button></p>
+    <div class="lb-link"><button type="button" id="auth-join-link">회원가입</button><button type="button" id="open-rules-auth">게임 방법</button></div>
 
     <div id="auth-dim" class="lb-dim"></div>
-    <div id="auth-sheet" class="lb-sheet" role="dialog" aria-label="로그인">
+    <div id="auth-sheet" class="lb-sheet" role="dialog" aria-label="로그인" inert>
       <div class="lb-grab"></div>
       <div id="auth-tabs" class="lb-tabs"><button type="button" data-m="login">로그인</button><button type="button" data-m="register">회원가입</button></div>
       <label class="lb-field"><i aria-hidden="true">👤</i><input type="text" id="auth-username-input" placeholder="아이디 (영문/숫자/밑줄 3~16자)" maxlength="16" autocomplete="username"></label>
@@ -1055,6 +1049,7 @@ body.in-lobby .game-container { max-width: 440px; }
     <div class="guide-top">
       <strong id="guide-step">게임 방법</strong>
       <button id="guide-voice" type="button" hidden>음성 끄기</button>
+      <button id="guide-skip" type="button" hidden>건너뛰기</button>
       <button id="close-rules-btn" type="button" aria-label="게임 방법 닫기">×</button>
     </div>
     <div class="guide-intro">
@@ -1147,7 +1142,7 @@ body.in-lobby .game-container { max-width: 440px; }
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getDatabase, ref, set, onValue, update, get, remove, push, onDisconnect, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInAnonymously, setPersistence, browserSessionPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyD3uKIUUrGIYHZkpxD2QUjLcAJRmU8N0vo",
@@ -1270,7 +1265,7 @@ function tryResumeSession() {
   } catch (e) {}
 
   if (saved && saved.currentRoomKey && saved.myPlayerId && saved.accountId === myAccountId) {
-    window.gameGuide?.welcome(myAccountId, true);
+    window.gameGuide?.welcome(isGuest ? 'guest' : myAccountId, true);
     currentRoomKey = saved.currentRoomKey;
     rawRoomCode = saved.rawRoomCode;
     myPlayerId = saved.myPlayerId;
@@ -1290,7 +1285,7 @@ function tryResumeSession() {
     clearSession();
     document.getElementById('lobby-screen').classList.remove('hidden');
     updateAccountBar();
-    window.gameGuide?.welcome(myAccountId);
+    window.gameGuide?.welcome(isGuest ? 'guest' : myAccountId);
   }
 }
 
@@ -1298,8 +1293,10 @@ function tryResumeSession() {
 let authMode = 'login'; // 'login' | 'register'
 let myAccountId = null;
 let myProfile = null;
+let isGuest = false;
 const profileCache = {};
-const subscribedProfileIds = new Set();
+const profileSubscriptions = new Map();
+let stopRoomList;
 let lastRoomSnapshotData = null;
 
 // 로그인 화면: 첫 화면은 버튼 둘, 아이디 입력은 아래에서 올라오는 창(로그인/회원가입 탭)
@@ -1315,6 +1312,7 @@ function renderAuthMode() {
 // mode: 'login' | 'register' | null(닫기)
 function openAuthSheet(mode) {
   if (mode) { authMode = mode; renderAuthMode(); }
+  authSheet.inert = !mode;
   authSheet.classList.toggle('open', !!mode);
   authDim.classList.toggle('open', !!mode);
   if (mode) document.getElementById('auth-username-input').focus({ preventScroll: true });   // 폰 키보드는 누른 순간에 포커스해야 뜬다
@@ -1344,16 +1342,49 @@ function loginErrorMessage(err) {
 // 로그아웃시켜버리지 않도록 막는다.
 let isRegistering = false;
 
-function enterAppAsUser(uid, profile) {
+function enterAppAsUser(uid, profile, guest = false) {
   myAccountId = uid;
   myProfile = profile;
+  isGuest = guest;
   myNickname = profile.nickname;
-  ensureProfileSubscribed(uid);
+  if (!guest) ensureProfileSubscribed(uid);
   document.getElementById('auth-screen').classList.add('hidden');
   updateAccountBar();
   subscribeRoomList();
   tryResumeSession();
 }
+
+// 계정 프로필을 만들지 않아도 같은 탭에서 새로고침하면 같은 이름을 사용한다.
+function guestNickname(uid) {
+  let seed = 0;
+  for (const ch of uid) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0;
+  const animal = NICKNAME_ANIMALS[seed % NICKNAME_ANIMALS.length];
+  return '게스트 ' + animal + (Math.floor(seed / NICKNAME_ANIMALS.length) % 900 + 100);
+}
+
+const guestButton = document.getElementById('btn-guest-login');
+guestButton.addEventListener('click', async () => {
+  if (guestButton.disabled || auth.currentUser) return;
+  guestButton.disabled = true;
+  guestButton.querySelector('span').textContent = '입장 중…';
+  const menu = guestButton.closest('.lb-menu');
+  menu.inert = true;
+  document.querySelector('#auth-screen .lb-link').inert = true;
+  try {
+    await setPersistence(auth, browserSessionPersistence);
+    await signInAnonymously(auth);
+  } catch (error) {
+    await setPersistence(auth, browserLocalPersistence).catch(() => {});
+    alert(error.code === 'auth/operation-not-allowed' || error.code === 'auth/admin-restricted-operation'
+      ? '현재 게스트 입장이 꺼져 있어요. Google이나 아이디로 로그인해 주세요.'
+      : loginErrorMessage(error));
+  } finally {
+    menu.inert = false;
+    document.querySelector('#auth-screen .lb-link').inert = false;
+    guestButton.querySelector('span').textContent = '게스트로 시작하기';
+    guestButton.disabled = false;
+  }
+});
 
 document.getElementById('btn-auth-submit').addEventListener('click', () => {
   const username = document.getElementById('auth-username-input').value.trim();
@@ -1568,6 +1599,14 @@ function titleBadgeHtml(equippedTitleId, extraClass) {
 function updateAccountBar() {
   const bar = document.getElementById('account-bar');
   if (!bar) return;
+  bar.setAttribute('role', isGuest ? 'group' : 'button');
+  bar.setAttribute('aria-label', isGuest ? '게스트 정보' : '내 프로필 보기');
+  bar.tabIndex = isGuest ? -1 : 0;
+  if (isGuest) {
+    bar.innerHTML = '<span class="lb-ava">G</span><span><span class="nm"></span><span class="st">전적과 칭호는 저장되지 않아요</span></span>';
+    bar.querySelector('.nm').textContent = myNickname;
+    return;
+  }
   const prof = (myAccountId && profileCache[myAccountId]) || myProfile;
   if (!prof) { bar.innerHTML = ''; return; }
   // 닉네임은 사용자가 정한 값이라 textContent로, 칭호 배지만 HTML로 넣는다
@@ -1578,9 +1617,9 @@ function updateAccountBar() {
 
 // 대기실/인게임에 표시되는 상대 닉네임 옆 칭호·승수, 프로필 모달 내용은 users/{accountId}를 실시간 구독해서 갱신한다
 function ensureProfileSubscribed(accountId) {
-  if (!accountId || subscribedProfileIds.has(accountId)) return;
-  subscribedProfileIds.add(accountId);
-  onValue(ref(db, `users/${accountId}`), (snap) => {
+  if (!accountId || profileSubscriptions.has(accountId)) return;
+  profileSubscriptions.set(accountId, null);
+  const stop = onValue(ref(db, `users/${accountId}`), (snap) => {
     profileCache[accountId] = snap.val();
     if (accountId === myAccountId) {
       myProfile = profileCache[accountId];
@@ -1592,12 +1631,13 @@ function ensureProfileSubscribed(accountId) {
       updateChatUI(lastRoomSnapshotData);
     }
   });
+  profileSubscriptions.set(accountId, stop);
 }
 
 // 대기실/인게임 표시 순서: 닉네임 - 칭호 - 승수
 function profileLineFor(accountId, displayName) {
+  if (!accountId) return esc(displayName);
   const nameSpan = `<span onclick="window.showProfile('${safeId(accountId)}')" style="cursor:pointer; text-decoration:underline dotted;">${esc(displayName)}</span>`;
-  if (!accountId) return nameSpan;
   ensureProfileSubscribed(accountId);
   const prof = profileCache[accountId];
   if (!prof) return nameSpan;
@@ -1631,7 +1671,7 @@ function renderTitleList(prof, isOwnProfile) {
 }
 
 window.equipTitle = function(titleId) {
-  if (!myAccountId) return;
+  if (!myAccountId || isGuest) return;
   const current = profileCache[myAccountId] && profileCache[myAccountId].equippedTitle;
   const newValue = current === titleId ? null : titleId;
   set(ref(db, `users/${myAccountId}/equippedTitle`), newValue).then(() => {
@@ -1665,6 +1705,10 @@ onAuthStateChanged(auth, (user) => {
   if (user) {
     if (isRegistering) return; // 회원가입 흐름이 프로필 저장까지 직접 처리하므로 여기서는 관여하지 않음
     if (myAccountId === user.uid && myProfile) return; // 이미 처리됨 (중복 방지)
+    if (user.isAnonymous) {
+      enterAppAsUser(user.uid, {nickname:guestNickname(user.uid)}, true);
+      return;
+    }
 
     get(ref(db, `users/${user.uid}`)).then((snap) => {
       if (!snap.exists()) {
@@ -1683,6 +1727,13 @@ onAuthStateChanged(auth, (user) => {
     });
   } else {
     if (myAccountId) window.gameGuide?.close();
+    stopRoomList?.();
+    for (const stop of profileSubscriptions.values()) stop?.();
+    profileSubscriptions.clear();
+    lastRoomSnapshotData = null;
+    if (isGuest) setPersistence(auth, browserLocalPersistence).catch(() => {});
+    isGuest = false;
+    guestButton.disabled = false;
     myAccountId = null;
     myProfile = null;
     myNickname = '';
@@ -1720,7 +1771,8 @@ function cleanupZombieRooms(allRooms) {
 // 실시간 방 목록: 전체 rooms 노드를 구독해서 목록을 계속 갱신 (모달은 닫혀있어도 데이터는 최신 상태 유지)
 // 로그인 이후에만 구독한다 - rooms 읽기 자체가 인증을 요구하는 보안 규칙이기 때문.
 function subscribeRoomList() {
-  onValue(ref(db, 'rooms'), (snapshot) => {
+  stopRoomList?.();
+  stopRoomList = onValue(ref(db, 'rooms'), (snapshot) => {
     const allRooms = snapshot.val() || {};
     renderRoomList(allRooms);
     cleanupZombieRooms(allRooms);
@@ -2021,8 +2073,8 @@ document.querySelectorAll('.lb-chips').forEach(group => {
   sync();
 });
 const accountBarEl = document.getElementById('account-bar');
-accountBarEl.addEventListener('click', () => window.showProfile(myAccountId));
-accountBarEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') window.showProfile(myAccountId); });
+accountBarEl.addEventListener('click', () => { if (!isGuest) window.showProfile(myAccountId); });
+accountBarEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') accountBarEl.click(); });
 
 document.getElementById('btn-create-room').addEventListener('click', () => {
   handleJoinRoom(true, createCodeInput.value, document.getElementById('create-spectate').checked);
@@ -2068,6 +2120,11 @@ function showRoomChoice(code, list, go) {
 }
 document.getElementById('room-choice-cancel').addEventListener('click', () => document.getElementById('room-choice-modal').classList.add('hidden'));
 
+// 게스트의 인증 UID는 탭의 재접속 확인에만 쓰고 방에는 프로필 링크를 남기지 않는다.
+function roomIdentity() {
+  return isGuest ? { name: myNickname } : { name: myNickname, accountId: myAccountId };
+}
+
 function handleJoinRoom(hostFlag, codeOverride, spectateOverride) {
   rawRoomCode = (codeOverride !== undefined ? codeOverride : document.getElementById('room-input').value).trim();
   const gameMode = document.getElementById('game-mode-select').value;
@@ -2110,9 +2167,9 @@ function handleJoinRoom(hostFlag, codeOverride, spectateOverride) {
       };
 
       if (isSpectator) {
-        initialData.spectators[myPlayerId] = { name: myNickname, accountId: myAccountId };
+        initialData.spectators[myPlayerId] = roomIdentity();
       } else {
-        initialData.players[myPlayerId] = { name: myNickname, hand: [], isHost: true, team: 'A', accountId: myAccountId };
+        initialData.players[myPlayerId] = { ...roomIdentity(), hand: [], isHost: true, team: 'A' };
       }
       set(roomRef, initialData).then(() => listenToRoom());
     } else {
@@ -2124,7 +2181,7 @@ function handleJoinRoom(hostFlag, codeOverride, spectateOverride) {
         isHost = false;
         const specRef = ref(db, `rooms/${currentRoomKey}/spectators/${myPlayerId}`);
         onDisconnect(specRef).remove();
-        update(specRef, { name: myNickname, accountId: myAccountId }).then(() => listenToRoom());
+        update(specRef, roomIdentity()).then(() => listenToRoom());
         return;
       }
 
@@ -2142,11 +2199,10 @@ function handleJoinRoom(hostFlag, codeOverride, spectateOverride) {
       const playerRef = ref(db, `rooms/${currentRoomKey}/players/${myPlayerId}`);
       onDisconnect(playerRef).remove();
       update(playerRef, {
-        name: myNickname,
+        ...roomIdentity(),
         hand: [],
         isHost: false,
-        team: assignedTeam,
-        accountId: myAccountId
+        team: assignedTeam
       }).then(() => listenToRoom());
     }
   });
@@ -2197,7 +2253,7 @@ function handleToggleSpectator() {
 
       let updates = {};
       updates[`rooms/${currentRoomKey}/spectators/${myPlayerId}`] = null;
-      updates[`rooms/${currentRoomKey}/players/${myPlayerId}`] = { name: myNickname, hand: [], isHost: false, team: assignedTeam, accountId: myAccountId };
+      updates[`rooms/${currentRoomKey}/players/${myPlayerId}`] = { ...roomIdentity(), hand: [], isHost: false, team: assignedTeam };
       updates[`rooms/${currentRoomKey}/lastLog`] = `${myNickname} 님이 관전을 종료하고 선수로 참가했습니다.`;
 
       onDisconnect(ref(db, `rooms/${currentRoomKey}/spectators/${myPlayerId}`)).cancel();
@@ -2209,7 +2265,7 @@ function handleToggleSpectator() {
       // 선수 -> 관전자로 전환
       let updates = {};
       updates[`rooms/${currentRoomKey}/players/${myPlayerId}`] = null;
-      updates[`rooms/${currentRoomKey}/spectators/${myPlayerId}`] = { name: myNickname, accountId: myAccountId };
+      updates[`rooms/${currentRoomKey}/spectators/${myPlayerId}`] = roomIdentity();
 
       if (data.hostId === myPlayerId) {
         const otherIds = Object.keys(data.players || {}).filter(id => id !== myPlayerId);
@@ -2249,7 +2305,7 @@ function sendChatMessage() {
     push(chatRef, {
       sender: myNickname,
       senderId: myPlayerId,
-      accountId: myAccountId,
+      accountId: isGuest ? null : myAccountId,
       isSpectator: isSpectator,
       team: myTeam,
       type: (isTeam && activeChatTab === 'team') ? 'team' : 'all',
@@ -2453,7 +2509,7 @@ function updateChatUI(data) {
   });
 
   // 대기실에서 오간 대화나 처음 불러온 기록은 '안 읽음'으로 세지 않는다
-  const fromOthers = filteredChats.filter(c => c.accountId !== myAccountId).length;
+  const fromOthers = filteredChats.filter(c => c.senderId !== myPlayerId).length;
   const chatOpen = document.getElementById('game-chat').classList.contains('open');
   if (data.gameState === 'playing' && seenChatCount >= 0 && !chatOpen && fromOthers > seenChatCount) unreadChats += fromOthers - seenChatCount;
   seenChatCount = fromOthers;
@@ -2568,7 +2624,7 @@ function updateWaitingRoomUI(data) {
     const kick = (isHost && id !== myPlayerId) ? `<button class="btn-kick" title="강퇴" onclick="window.kickPlayer('${id}', false)">✕</button>` : '';
     return `<div class="wr-seat ${id === myPlayerId ? 'me' : ''} ${isTeamMode ? p.team : ''}">
       <div class="wr-ava">${id === data.hostId ? '<span class="crown">👑</span>' : ''}${esc([...(p.name || '?')][0])}</div>
-      <div class="wr-who"><div class="wr-nm" onclick="window.showProfile('${p.accountId || ''}')">${esc(p.name)}${id === myPlayerId ? ' <small>(나)</small>' : ''}</div>
+      <div class="wr-who"><div class="wr-nm" ${p.accountId ? `onclick="window.showProfile('${safeId(p.accountId)}')"` : ''}>${esc(p.name)}${id === myPlayerId ? ' <small>(나)</small>' : ''}</div>
       <div class="wr-meta">${meta}</div></div>${kick}</div>`;
   };
   let seatsHtml;
@@ -3579,7 +3635,7 @@ function evaluateTitles(facts, prof, hadLoseStreakBeforeWin) {
 // 게임이 끝났을 때 "이번 판의 판정 재료(titleFacts)"를 방에 함께 기록해두고, 각자 자기 클라이언트가
 // 그 재료를 읽어서 자기 계정(users/{myAccountId})만 갱신한다. (자기 계정 쓰기이므로 규칙과도 맞음)
 function applyMyOwnStats(data) {
-  if (!myAccountId || isSpectator) return;
+  if (!myAccountId || isGuest || isSpectator) return;
   const facts = data.titleFacts && data.titleFacts[myPlayerId];
   if (!facts) return; // 이번 판에 참여하지 않았거나(관전 등) 판정 재료가 없음
 

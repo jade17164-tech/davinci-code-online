@@ -1,7 +1,3 @@
-#open-rules-auth {
-  background:none; padding:6px; color:var(--gold-light); border:0; box-shadow:none;
-  text-decoration:underline; text-underline-offset:3px; font-size:14px;
-}
 #rules-modal {
   width:min(446px,calc(100vw - 24px)); max-width:none; max-height:calc(100dvh - 24px);
   margin:auto; padding:0; border:1px solid #d9b15b; border-radius:24px;
@@ -75,6 +71,14 @@ html:has(#rules-modal[open],#guide-stage:not([hidden])) { overflow:hidden }
 #guide-stage .guide-shell { display:contents }
 #guide-stage .guide-top {
   grid-row:1; padding:0 20px; margin:0; background:#1c1009; border-bottom:1px solid #765533;
+}
+#guide-stage #guide-skip {
+  padding:4px 7px; font-size:13px; white-space:nowrap; color:#ffdb85;
+  background:transparent; border:none; text-decoration:underline; text-underline-offset:4px;
+}
+@media (max-width:360px) {
+  #guide-stage .guide-top { gap:2px; padding:0 12px }
+  #guide-stage #guide-step, #guide-stage #guide-voice, #guide-stage #guide-skip { font-size:12px }
 }
 #guide-board {
   position:relative; overflow:hidden; grid-row:2;
