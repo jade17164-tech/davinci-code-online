@@ -225,7 +225,7 @@ function createBoard3D(prefix = '') {
 
   /* ---------- 상태 → 장면 ---------- */
   const hiddenCount = p => (p.hand || []).filter(t => !t.revealed).length;
-  const isDead = p => (p.hand || []).length > 0 && (p.hand || []).every(t => t.revealed);
+  const isDead = p => p.result ? p.result === '나감' : (p.hand || []).length > 0 && p.hand.every(t => t.revealed);
   function rowScale(pi, len, n, gap) {
     const st = seats[pi];
     if (pi === 0) {
@@ -388,20 +388,22 @@ function createBoard3D(prefix = '') {
       if (labelMode === 'chip') { el.textContent = [...(p.name || '?')][0]; return; }
       const team = p.team ? `<span class="b3d-tag t${esc(p.team)}">팀 ${esc(p.team)}</span>` : '';
       el.innerHTML = `<span>${esc(p.name || '?')}</span>${team}`
-        + (dead ? '<span class="b3d-tag">탈락</span>' : '');
+        + (p.result || dead ? `<span class="b3d-tag">${esc(p.result || '탈락')}</span>` : '');
     });
     const sb = document.getElementById(prefix + 'b3d-sb');
     if (sb) sb.innerHTML = S.players.map((p, pi) => {
       const dead = isDead(p), turn = !S.over && S.turn === pi;
       const dot = labelMode === 'top' ? '' : `<i class="b3d-dot" style="background:${SEAT_COLORS[pi % 6]}"></i>`;
       const team = p.team ? `<span class="b3d-tag t${esc(p.team)}">${esc(p.team)}</span> ` : '';   // 판 위 이름표가 없으니 팀은 여기서 보인다
+      const result = p.result || (dead ? '탈락' : '');
+      const count = hiddenCount(p)+'/'+(p.hand || []).length;
+      const detail = esc(result || '미공개 '+count);
       if (compact && !prefix) {
-        const count = dead ? '탈락' : hiddenCount(p)+'/'+p.hand.length;
         return `<button type="button" data-seat="${pi}" class="${turn?'turn':''}" aria-pressed="${focus===pi}"
-          aria-label="${esc(p.name)} 패 확대 · ${turn?'현재 차례 · ':''}미공개 ${count}">${dot}<b>${esc(p.name)}</b>${team}${count}</button>`;
+          aria-label="${esc(p.name)} 패 확대 · ${turn?'현재 차례 · ':''}${detail}">${dot}<b>${esc(p.name)}</b>${team}${esc(result || count)}</button>`;
       }
       return `<div class="${turn ? 'turn' : ''}${dead ? ' dead' : ''}">${dot}<b>${esc(p.name || '?')}</b> ${team}`
-        + (dead ? '탈락' : `미공개 ${hiddenCount(p)}/${(p.hand || []).length}`) + '</div>';
+        + detail + '</div>';
     }).join('');
   }
   function updateLabels() {

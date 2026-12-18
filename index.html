@@ -634,6 +634,7 @@ body.in-lobby .game-container { max-width: 440px; }
 <link rel="stylesheet" href="play.css?v=presence1">
 <link rel="stylesheet" href="invite.css?v=1">
 <link rel="stylesheet" href="friends.css?v=1">
+<link rel="stylesheet" href="ai.css?v=1">
 </head>
 <body>
 <script>try { const bg = localStorage.getItem('davinci_bg'); if (bg) document.documentElement.dataset.bg = bg; } catch (e) {}</script>
@@ -729,6 +730,11 @@ body.in-lobby .game-container { max-width: 440px; }
         <button id="btn-open-join" class="room-secondary" aria-label="방 참가 코드 입력"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 10a6 6 0 1 1 4 4l-2 2H9v3H6v3H2v-4Z"/><circle cx="16" cy="8" r="1"/></svg> 코드 입력</button>
         <button id="btn-open-create" class="room-primary"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg> 방 만들기</button>
       </div>
+      <button type="button" id="open-ai" aria-haspopup="dialog">
+        <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 7V3m-2 0h4M2 12v4m20-4v4M8 12v2m8-2v2M10 17h4"/><rect x="4" y="7" width="16" height="14" rx="5"/></svg>
+        AI 대전 <small>혼자서 바로 시작</small>
+        <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
       <section class="open-rooms" aria-labelledby="open-heading">
         <header><h3 id="open-heading">열린 방 <span id="room-count"></span></h3>
           <button type="button" id="open-friends" aria-haspopup="dialog" hidden>
@@ -903,6 +909,7 @@ body.in-lobby .game-container { max-width: 440px; }
       <button id="sfx-toggle" class="btn-rules" style="margin-right:4px;" aria-label="효과음 켜기/끄기">🔊</button>
       <button id="landscape-btn" class="btn-rules hidden" style="margin-right:4px;">가로 화면</button>
       <div id="room-code-tag" style="font-size:13px; text-align:left; float:left; line-height:24px;">방 코드: <b id="display-room-code" style="color:#f1c40f;">-</b></div>
+      <span id="ai-badge" hidden></span>
     </div>
 
     <div id="game-columns">
@@ -1102,6 +1109,15 @@ body.in-lobby .game-container { max-width: 440px; }
   </div>
 </dialog>
 
+<dialog id="ai-dialog" aria-labelledby="ai-title" aria-describedby="ai-desc">
+  <button type="button" id="close-ai" aria-label="AI 대전 닫기">×</button>
+  <h2 id="ai-title">AI 대전</h2>
+  <p id="ai-desc">난이도를 누르면 1대1 대전이 시작돼요.</p>
+  <button type="button" data-ai="easy"><i aria-hidden="true"></i><b>초급</b><span>한 번 맞히면 차례를 넘겨요</span></button>
+  <button type="button" data-ai="normal"><i aria-hidden="true"></i><b>중급</b><span>후보가 적은 타일부터 노려요</span></button>
+  <button type="button" data-ai="hard"><i aria-hidden="true"></i><b>고급</b><span>조커까지 고려해 연속 추리해요</span></button>
+  <small>AI는 내 숨은 숫자를 볼 수 없어요.<br>AI 대전은 전적에 반영되지 않아요.</small>
+</dialog>
 <p id="connection-status" role="status" hidden></p>
 <dialog id="connection-wait" aria-labelledby="connection-label">
   <strong id="connection-label">다시 연결하고 있어요</strong>
@@ -1111,9 +1127,10 @@ body.in-lobby .game-container { max-width: 440px; }
 <script src="vendor/GLTFLoader.js"></script>
 <script src="dash.js?v=joker2"></script>
 <script src="guide.js?v=choices3"></script>
-<script src="board3d.js?v=rack3"></script>
+<script src="board3d.js?v=results1"></script>
 <script type="module">
 import { createRoomInvite, newInviteId, seatInvitee } from './invite.js?v=2';
+import { newDuel, playMove, botAction, botView, levels } from './ai.js?v=1';
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getDatabase, ref, set, onValue, update, get, remove, push, onDisconnect, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import { createPresence, offlineSince } from './presence.js?v=1';
@@ -1213,6 +1230,7 @@ function getSuggestedNickname() {
 // sessionStorage에 최소한의 세션 정보를 남겨뒀다가, 스크립트가 다시 시작될 때 로비로 돌아가지 않고
 // 있던 방으로 바로 재접속하도록 한다. (탭을 완전히 닫으면 sessionStorage도 같이 사라지므로 안전함)
 let stopCurrentRoom;
+let duel = null, botTimer;
 function preserveRoomSession() {
   if (!stopCurrentRoom || isLeavingRoom || isKickedHandled || !myAccountId) return;
   // 뒤로 간 탭이 이미 지운 세션이나 다른 방의 새 세션을 덮어쓰지 않는다.
@@ -1270,6 +1288,7 @@ function tryResumeSession() {
     document.getElementById('lobby-screen').classList.remove('hidden');
     updateAccountBar();
     const invited = roomInvite.openPending();
+    if (!invited && resumeDuel()) return;
     window.gameGuide?.welcome(isGuest ? 'guest' : myAccountId, invited);
   }
 }
@@ -1704,6 +1723,7 @@ onAuthStateChanged(auth, (user) => {
   clearTimeout(profileRetry);
   presence.waitForProfile(false);
   if (user) {
+    if (duel && user.uid !== myAccountId) leaveDuel();
     if (isRegistering) return; // 회원가입 흐름이 프로필 저장까지 직접 처리하므로 여기서는 관여하지 않음
     if (myAccountId === user.uid && myProfile) return; // 이미 처리됨 (중복 방지)
     if (user.isAnonymous) {
@@ -1739,6 +1759,8 @@ onAuthStateChanged(auth, (user) => {
     });
     loadProfile();
   } else {
+    if (duel) leaveDuel();
+    document.getElementById('ai-dialog').close();
     if (myAccountId) clearSession();
     presence.sync({});
     if (myAccountId) window.gameGuide?.close();
@@ -1948,9 +1970,10 @@ const roomInvite = createRoomInvite({
 // 같은 탭에서 초대 주소의 # 뒤만 바뀌면 페이지와 로그인 과정이 다시 실행되지 않는다.
 window.addEventListener('hashchange', () => {
   if (!location.hash.startsWith('#invite=')) return;
-  if (stopCurrentRoom) return roomInvite.discard();
+  if (stopCurrentRoom || duel) return roomInvite.discard();
   if (!roomInvite.readLink() || !myAccountId || lobbyScreenEl.classList.contains('hidden')) return;
   window.gameGuide?.close();
+  document.getElementById('ai-dialog').close();
   document.getElementById('profile-modal').close();
   document.getElementById('friends-modal').close();
   if (confirmDialog.open) cancelConfirmation();
@@ -1971,7 +1994,10 @@ document.getElementById('btn-toggle-spectator').addEventListener('click', handle
 
 document.getElementById('reset-waiting-btn').addEventListener('click', handleExitOrDestroyRoom);
 document.getElementById('reset-game-btn').addEventListener('click', handleExitOrDestroyRoom);
-document.getElementById('btn-return-lobby').addEventListener('click', forceReturnToWaitingRoom);
+document.getElementById('btn-return-lobby').addEventListener('click', () => {
+  if (duel) startDuel(newDuel(duel.level,dealGame,legalSlotsFor));
+  else forceReturnToWaitingRoom();
+});
 
 // 폰에서 보드 타일을 탭하면 손을 뗄 때 창이 뜨고, 이어서 브라우저가 같은 자리에 클릭을 한 번 더 보낸다.
 // 그 클릭이 방금 뜬 숫자 버튼에 떨어져 저절로 추리되지 않도록, 창이 뜬 직후의 누름은 무시한다.
@@ -2754,6 +2780,10 @@ function updateChatUI(data) {
 }
 
 function handleExitOrDestroyRoom() {
+  if (duel) {
+    if (duel.isGameOver) return leaveDuel();
+    return showCustomConfirm('AI 대전 나가기','지금 진행 중인 판을 끝내고 로비로 돌아갈까요?',true,leaveDuel);
+  }
   get(roomRef).then((snapshot) => {
     if (!snapshot.exists()) { location.reload(); return; }
     const data = snapshot.val();
@@ -2888,15 +2918,112 @@ function updateWaitingRoomUI(data) {
   }
 }
 
+// AI 대전은 공개 방이나 회원 전적에 쓰지 않는다. 탭을 다시 불러오면 마지막 수부터 이어진다.
+const aiDialog = document.getElementById('ai-dialog');
+const aiStorageKey = 'davinci_duel_v1';
+document.getElementById('open-ai').onclick = () => aiDialog.showModal();
+document.getElementById('close-ai').onclick = () => aiDialog.close();
+for (const button of aiDialog.querySelectorAll('[data-ai]')) {
+  button.onclick = () => {
+    if (!myAccountId || stopCurrentRoom || duel || lobbyScreenEl.classList.contains('hidden')) return;
+    aiDialog.close();
+    startDuel(newDuel(button.dataset.ai,dealGame,legalSlotsFor));
+  };
+}
+
+function resumeDuel() {
+  let saved;
+  try { saved = JSON.parse(sessionStorage.getItem(aiStorageKey)); } catch {}
+  const match = saved?.match;
+  if (!match || saved.account !== myAccountId || !Object.hasOwn(levels,match.level) ||
+      !match.players?.bot || !match.players?.human || match.gameState !== 'playing') return false;
+  window.gameGuide?.welcome(isGuest ? 'guest' : myAccountId,true);
+  startDuel(match);
+  return true;
+}
+
+function startDuel(match) {
+  duel = match;
+  myPlayerId = 'human';
+  isSpectator = isHost = isGameOverHandled = false;
+  fxPrev = null;
+  logMode = 'beginner';
+  resetLogTracking();
+  setFeed('log',true);
+  lobbyScreenEl.classList.add('hidden');
+  document.body.classList.add('ai-game');
+  const badge = document.getElementById('ai-badge');
+  badge.hidden = false;
+  badge.textContent = 'AI · ' + levels[duel.level];
+  document.getElementById('btn-return-lobby').style.display = 'none';
+  gameScreenEl.classList.remove('hidden');
+  paintDuel();
+}
+
+function paintDuel() {
+  try { sessionStorage.setItem(aiStorageKey,JSON.stringify({account:myAccountId,match:duel})); } catch {}
+  updateGameUI(duel);
+  if (duel.isGameOver) {
+    const result = duel.winningIds[0] === 'human' ? '승리했어요!' : 'AI가 이겼어요';
+    document.getElementById('status-message').textContent = result;
+    document.getElementById('btn-return-lobby').textContent = '한 판 더';
+  }
+  scheduleBot();
+}
+
+function duelMove(who,action) {
+  if (!duel || !playMove(duel,who,action,legalSlotsFor)) return false;
+  paintDuel();
+  return true;
+}
+
+function scheduleBot() {
+  clearTimeout(botTimer);
+  if (!duel || duel.isGameOver || duel.turnIndex !== 1 || document.hidden || confirmDialog.open) return;
+  const bot = duel.players.bot;
+  const showResult = bot.turn?.hit || (!bot.turn && duel.lastGuess?.by === 'human');
+  const delay = bot.unplacedPool.length ? 650 : showResult ? 2400 : 1250;
+  botTimer = setTimeout(() => {
+    if (document.hidden || confirmDialog.open || !duel || duel.turnIndex !== 1 || duel.isGameOver) return;
+    duelMove('bot',botAction(botView(duel),legalSlotsFor));
+  },delay);
+}
+document.addEventListener('visibilitychange',scheduleBot);
+confirmDialog.addEventListener('close',scheduleBot);
+
+function leaveDuel() {
+  clearTimeout(botTimer);
+  duel = fxPrev = null;
+  try { sessionStorage.removeItem(aiStorageKey); } catch {}
+  myPlayerId = '';
+  window.gameGuide?.endRound();
+  logMode = selectedLogMode();
+  resetLogTracking();
+  closeGuess();
+  document.getElementById('ai-badge').hidden = true;
+  const back = document.getElementById('btn-return-lobby');
+  back.style.display = 'none';
+  back.textContent = '대기실로 돌아가기';
+  gameScreenEl.classList.add('hidden');
+  document.body.classList.remove('ai-game','my-turn','hint-on');
+  document.title = BASE_TITLE;
+  lobbyScreenEl.classList.remove('hidden');
+  document.getElementById('open-ai').focus({preventScroll:true});
+}
+
 function handleStartGame() {
   get(roomRef).then((snapshot) => {
     const data = snapshot.val();
     // 두 번 누르면 패를 다시 섞어 덮어써서, 각자 이미 집어 든 타일과 판이 어긋난다
     if (!data || data.gameState !== 'waiting' || data.hostId !== myPlayerId) return;
-    const playerIds = Object.keys(data.players || {});
     const reason = startBlockReason(data);
     if (reason) return alert(reason);
+    update(roomRef, dealGame(data));
+  });
+}
 
+function dealGame(data) {
+    const playerIds = Object.keys(data.players);
     let blackDeck = [];
     let whiteDeck = [];
     for (let i = 0; i <= 11; i++) {
@@ -2943,7 +3070,7 @@ function handleStartGame() {
       };
     });
 
-    update(roomRef, {
+    return {
       gameState: "playing",
       isGameOver: false,
       lastGuess: null,
@@ -2955,8 +3082,7 @@ function handleStartGame() {
       turnIndex: 0,
       lastLog: "게임이 시작되었습니다! 모든 플레이어가 처음에 받은 내 타일들을 원하는 위치에 직접 배치합니다!",
       players: updatedPlayers
-    });
-  });
+    };
 }
 
 function minimumPlayers(mode) {
@@ -3179,7 +3305,7 @@ function updateGameUI(data) {
     const p = players[pId];
     if (!p) return '';
     if (!isSpectator && pId === myPlayerId) return ''; // 내 타일은 아래 "내 타일" 섹션에서 이미 실제 값으로 보여주므로 여기서 가려진 채로 중복 표시하지 않음
-    const isTurn = (pId === currentTurnPlayerId);
+    const isTurn = !data.isGameOver && pId === currentTurnPlayerId;
     const isTeammate = (!isSpectator && isTeamMode && p.team === myTeam && pId !== myPlayerId);
     const targetHand = p.hand || [];
     const isAllRev = targetHand.length > 0 && targetHand.every(t => t.revealed);
@@ -3204,7 +3330,8 @@ function updateGameUI(data) {
     let crown = (pId === data.hostId) ? '<span class="badge badge-host">방장</span> ' : '';
     let meText = (pId === myPlayerId) ? ' (나)' : '';
     let teamBadge = isTeamMode ? ` <b style="color:${p.team === 'A' ? '#3498db' : '#e74c3c'}">[팀 ${esc(p.team)}]</b>` : '';
-    let deadBadge = p.left ? '<span class="badge badge-dead">나감</span>' : (isAllRev ? '<span class="badge badge-dead">탈락</span>' : '');
+    const result = playerResult(data,pId) || (isAllRev ? '탈락' : '');
+    const deadBadge = result ? '<span class="badge '+(result==='승리'?'badge-host':'badge-dead')+'">'+result+'</span>' : '';
 
     return `
       <div class="other-player-box ${isTurn ? 'active-turn' : ''}">
@@ -3223,9 +3350,7 @@ function updateGameUI(data) {
   renderTurnSteps(data);
   playTableFx(data);
 
-  if (!data.isGameOver) {
-    checkWinner(data);
-  }
+  if (!duel && !data.isGameOver) checkWinner(data);
 }
 
 
@@ -3280,6 +3405,13 @@ function initBoard3D() {
   board3dReady = true;
 }
 
+function playerResult(data,pid) {
+  if (data.players[pid].left) return '나감';
+  if (!data.isGameOver) return '';
+  if (!data.winningIds?.length) return '종료';
+  return data.winningIds.includes(pid) ? '승리' : '패배';
+}
+
 function renderBoard3D(data, ctx) {
   initBoard3D();
   if (!board3dReady) return;
@@ -3306,6 +3438,7 @@ function renderBoard3D(data, ctx) {
     }));
     return {
       name: mine ? '나' : (p.name || '?'),
+      result: playerResult(data,pid),
       team: isTeamMode ? p.team : null,
       peek: isTeamMode && !isSpectator && !mine && p.team === myTeam,
       open: isSpectator,   // 관전자는 모든 패의 숫자를 본다(예전 2D 화면과 같게)
@@ -3454,7 +3587,10 @@ function fxSummary(data) {
 function playTableFx(data) {
   const cur = fxSummary(data), prev = fxPrev;
   fxPrev = cur;
-  if (!cur.playing || cur.over) return;
+  if (!cur.playing || cur.over) {
+    document.querySelectorAll('#board3d-wrap .fx-result, #board3d-wrap .fx-banner').forEach(el=>el.remove());
+    return;
+  }
   if (!prev || !prev.playing) { fxTurnBanner(data); return; }   // 판이 막 시작됐다
 
   if (cur.deck < prev.deck) Sfx.draw();
@@ -3549,6 +3685,13 @@ window.insertTileAt = function(insertIdx) {
   // 로컬 반영 직후 같은 자리를 연타하면 새로 나온 다음 타일까지 놓이던 문제.
   const now = performance.now();
   if (lastSlot === insertIdx && now - lastSlotAt < 200) return;
+  if (duel) {
+    if (duelMove('human',{type:'place',idx:insertIdx})) {
+      lastSlot = insertIdx;
+      lastSlotAt = now;
+    }
+    return;
+  }
   const tile = pendingPlacementTile;
   placingTile = true;
 
@@ -3600,6 +3743,7 @@ window.insertTileAt = function(insertIdx) {
 let placingTile = false, lastSlot = -1, lastSlotAt = -Infinity;
 
 function handleDrawTile(colorType) {
+  if (duel) return duelMove('human',{type:'draw',color:colorType});
   if (isSpectator || isGameOverHandled || hasDrawnThisTurn || drawingTile) return;
   drawingTile = true;
 
@@ -3666,10 +3810,15 @@ function guessContext(data, pid, idx) {
   row('나',data.players[myPlayerId].hand,true);
 }
 window.guessOtherTile = function(targetPlayerId, tileIdx) {
+  if (duel) return openGuess(duel,targetPlayerId,tileIdx);
   const roomAtClick = roomRef;
   get(roomRef).then((snapshot) => {
-    if (roomAtClick !== roomRef || !guessModal.classList.contains('hidden')) return;
-    const data = snapshot.val();
+    if (roomAtClick === roomRef) openGuess(snapshot.val(),targetPlayerId,tileIdx);
+  });
+}
+
+function openGuess(data,targetPlayerId,tileIdx) {
+    if (!guessModal.classList.contains('hidden')) return;
     const target = guessTarget(data, targetPlayerId, tileIdx);
     if (!target) return;
     const targetName = data.players[targetPlayerId]?.name || "상대방";
@@ -3684,10 +3833,10 @@ window.guessOtherTile = function(targetPlayerId, tileIdx) {
     const selected = guessModal.querySelector('.selected');
     selected.parentElement.scrollLeft = selected.offsetLeft - (selected.parentElement.clientWidth - selected.offsetWidth)/2;
     document.getElementById('guess-cancel-btn').focus({preventScroll:true});
-  });
 }
 
 function executeGuess(targetPlayerId, tileIdx, guessedNum) {
+  if (duel) return duelMove('human',{type:'guess',idx:tileIdx,num:guessedNum});
   get(roomRef).then((snapshot) => {
     const data = snapshot.val();
     const target = guessTarget(data, targetPlayerId, tileIdx);
@@ -3756,6 +3905,7 @@ function executeGuess(targetPlayerId, tileIdx, guessedNum) {
 }
 
 function handlePassTurn() {
+  if (duel) return duelMove('human',{type:'pass'});
   if (isSpectator || isGameOverHandled) return;
   get(roomRef).then((snapshot) => {
     const data = snapshot.val();

@@ -26,7 +26,7 @@ function setup(n = 2, tileSetting = 'auto', gameMode = n >= 5 ? 'expanded' : 'cl
   const room = {gameState:'playing', hostId:'p0', turnIndex:0, gameMode, tileSetting, players};
   const alerts = [];
   const ctx = {
-    room, alerts, roomRef:'rooms/test', currentRoomKey:'test', myPlayerId:'p0', myNickname:'P0',
+    room, alerts, duel:null, roomRef:'rooms/test', currentRoomKey:'test', myPlayerId:'p0', myNickname:'P0',
     isHost:true, isSpectator:false, isGameOverHandled:false, hasDrawnThisTurn:false,
     hasGuessedSuccessThisTurn:false, pendingPlacementTile:null, lastDrawnTileId:null,
     db:{}, ref:()=>'', alert:m=>alerts.push(m), performance,
