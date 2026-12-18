@@ -1214,7 +1214,13 @@ function getSuggestedNickname() {
 // 있던 방으로 바로 재접속하도록 한다. (탭을 완전히 닫으면 sessionStorage도 같이 사라지므로 안전함)
 let stopCurrentRoom;
 function preserveRoomSession() {
-  if (stopCurrentRoom && !isLeavingRoom && !isKickedHandled && myAccountId) saveSession();
+  if (!stopCurrentRoom || isLeavingRoom || isKickedHandled || !myAccountId) return;
+  // 뒤로 간 탭이 이미 지운 세션이나 다른 방의 새 세션을 덮어쓰지 않는다.
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('davinci_session'));
+    if (saved?.myPlayerId === myPlayerId && saved.currentRoomKey === currentRoomKey &&
+        saved.accountId === myAccountId) saveSession();
+  } catch {}
 }
 window.addEventListener('pagehide', preserveRoomSession);
 document.addEventListener('visibilitychange', () => {
@@ -1249,7 +1255,6 @@ function tryResumeSession() {
   } catch (e) {}
 
   if (saved && saved.currentRoomKey && saved.myPlayerId && saved.accountId === myAccountId) {
-    roomInvite.discard();
     window.gameGuide?.welcome(isGuest ? 'guest' : myAccountId, true);
     currentRoomKey = saved.currentRoomKey;
     rawRoomCode = saved.rawRoomCode;
@@ -1259,7 +1264,7 @@ function tryResumeSession() {
     isSpectator = saved.isSpectator;
     roomRef = ref(db, 'rooms/' + currentRoomKey);
 
-    listenToRoom();
+    listenToRoom(true);
   } else {
     clearSession();
     document.getElementById('lobby-screen').classList.remove('hidden');
@@ -2522,7 +2527,7 @@ function sendChatMessage() {
   });
 }
 
-function listenToRoom() {
+function listenToRoom(resuming = false) {
   stopCurrentRoom?.();
   saveSession();
 
@@ -2564,6 +2569,11 @@ function listenToRoom() {
       alert('이 방의 참가 시간이 끝나 로비로 돌아가요.');
       location.reload();
       return;
+    }
+    if (resuming) {
+      // 실제로 돌아갈 자리가 확인된 뒤에만 새 초대를 무시한다.
+      roomInvite.discard();
+      resuming = false;
     }
     isSpectator = !player;
     isHost = data.hostId === myPlayerId;
