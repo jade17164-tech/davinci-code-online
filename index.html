@@ -629,9 +629,10 @@ body.in-lobby .game-container { max-width: 440px; }
 </style>
 <link rel="stylesheet" href="guide.css?v=choices3">
 <link rel="stylesheet" href="login.css?v=06448d8">
-<link rel="stylesheet" href="rooms.css?v=8">
+<link rel="stylesheet" href="rooms.css?v=9">
 <link rel="stylesheet" href="desktop.css?v=1" media="(min-width:960px) and (min-height:501px)">
 <link rel="stylesheet" href="play.css?v=presence1">
+<link rel="stylesheet" href="invite.css?v=1">
 </head>
 <body>
 <script>try { const bg = localStorage.getItem('davinci_bg'); if (bg) document.documentElement.dataset.bg = bg; } catch (e) {}</script>
@@ -657,6 +658,7 @@ body.in-lobby .game-container { max-width: 440px; }
       </div>
     </div>
     <div class="lb-menu">
+      <p id="invite-login" role="status" hidden></p>
       <button id="btn-google-login" class="lb-big btn-google">
         <svg viewBox="0 0 48 48" aria-hidden="true">
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
@@ -1050,6 +1052,20 @@ body.in-lobby .game-container { max-width: 440px; }
   </div>
 </div>
 
+<dialog id="invite-modal" aria-labelledby="invite-title" aria-describedby="invite-description">
+  <button id="invite-close" type="button" aria-label="초대 창 닫기" autofocus>×</button>
+  <div class="invite-icon" aria-hidden="true">
+    <svg class="room-icon" viewBox="0 0 24 24"><path d="M9 15l6-6m-4-2 2-2a4.3 4.3 0 0 1 6 6l-2 2m-4 4-2 2a4.3 4.3 0 0 1-6-6l2-2"/></svg>
+  </div>
+  <h2 id="invite-title"></h2>
+  <p id="invite-description" role="status"></p>
+  <input type="text" id="invite-url" aria-label="초대 링크" readonly hidden>
+  <div class="invite-actions">
+    <button type="button" id="invite-secondary" hidden></button>
+    <button type="button" id="invite-primary"></button>
+  </div>
+</dialog>
+
 <!-- 확인/취소 커스텀 모달 (방 폭파, 나가기, 강퇴 등) -->
 <dialog id="confirm-modal" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-text">
   <div class="logout-dash" aria-hidden="true">
@@ -1080,6 +1096,7 @@ body.in-lobby .game-container { max-width: 440px; }
 <script src="guide.js?v=choices3"></script>
 <script src="board3d.js?v=rack3"></script>
 <script type="module">
+import { createRoomInvite, newInviteId, seatInvitee } from './invite.js?v=1';
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getDatabase, ref, set, onValue, update, get, remove, push, onDisconnect, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import { createPresence, offlineSince } from './presence.js?v=1';
@@ -1212,6 +1229,7 @@ function tryResumeSession() {
   } catch (e) {}
 
   if (saved && saved.currentRoomKey && saved.myPlayerId && saved.accountId === myAccountId) {
+    roomInvite.discard();
     window.gameGuide?.welcome(isGuest ? 'guest' : myAccountId, true);
     currentRoomKey = saved.currentRoomKey;
     rawRoomCode = saved.rawRoomCode;
@@ -1226,7 +1244,8 @@ function tryResumeSession() {
     clearSession();
     document.getElementById('lobby-screen').classList.remove('hidden');
     updateAccountBar();
-    window.gameGuide?.welcome(isGuest ? 'guest' : myAccountId);
+    const invited = roomInvite.openPending();
+    window.gameGuide?.welcome(isGuest ? 'guest' : myAccountId, invited);
   }
 }
 
@@ -1849,8 +1868,46 @@ async function copyRoomCode() {
   }
 }
 document.getElementById('btn-copy-code').addEventListener('click', copyRoomCode);
+const roomInvite = createRoomInvite({
+  async prepare() {
+    const data = lastRoomSnapshotData;
+    if (!data || data.gameState !== 'waiting') return;
+    // 업데이트 전에 만들어진 방에는 첫 공유 때만 식별자를 부여한다.
+    let token = data.inviteId;
+    if (!token) {
+      const id = newInviteId();
+      const result = await runTransaction(roomRef, current => {
+        if (current?.gameState !== 'waiting' ||
+            !(current.players?.[myPlayerId] || current.spectators?.[myPlayerId])) return;
+        return { ...current, inviteId: current.inviteId || id };
+      }, { applyLocally: false });
+      if (!result.committed) return;
+      token = result.snapshot.val().inviteId;
+    }
+    return { key: currentRoomKey, token, code: rawRoomCode, mode: ROOM_MODES[data.gameMode] };
+  },
+  async accept(invite, spectate) {
+    const target = ref(db, 'rooms/' + invite.key);
+    const identity = roomIdentity();
+    const pid = 'p_' + newInviteId();
+    // 트랜잭션 첫 실행은 로컬 값으로 시작하므로, 로그인 직후에도 먼저 방을 읽는다.
+    const snap = await get(target);
+    if (!snap.exists() || myAccountId !== auth.currentUser?.uid) return 'expired';
+    const seat = room => seatInvitee(room, invite, pid, identity, spectate, roomCapacity);
+    const result = await runTransaction(target, room => seat(room).data, { applyLocally: false });
+    if (!result.committed) return seat(result.snapshot.val()).status;
+    currentRoomKey = invite.key;
+    rawRoomCode = invite.code;
+    myPlayerId = pid;
+    roomRef = target;
+    isSpectator = spectate;
+    isHost = false;
+    listenToRoom();
+    return 'joined';
+  }
+});
 document.getElementById('waiting-player-list').addEventListener('click', event => {
-  if (event.target.closest('.wr-invite')) copyRoomCode();
+  if (event.target.closest('.wr-invite')) roomInvite.share();
 });
 
 document.getElementById('draw-black-btn').addEventListener('click', () => handleDrawTile('black'));
@@ -2273,6 +2330,7 @@ function handleJoinRoom(hostFlag, codeOverride, spectateOverride, target) {
       isSpectator = wantSpectate;
       let initialData = {
         gameState: "waiting",
+        inviteId: newInviteId(),
         hostId: myPlayerId,
         gameMode: gameMode,
         tileSetting: tileSetting,
@@ -2733,7 +2791,7 @@ function updateWaitingRoomUI(data) {
   document.getElementById('waiting-player-list').innerHTML = seats.map((id, i) => {
     const angle = 2 * Math.PI * (i - offset) / seats.length;
     const position = `left:${50 - Math.sin(angle)*46}%;top:${50 + Math.cos(angle)*45}%`;
-    if (!id) return `<button class="wr-seat wr-invite" style="${position}" aria-label="초대용 방 코드 복사">
+    if (!id) return `<button class="wr-seat wr-invite" style="${position}" aria-label="친구 초대 링크 공유">
       <span class="room-face"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></span><span class="wr-nm">초대</span></button>`;
     const p = players[id];
     const mine = id === myPlayerId;
