@@ -1,0 +1,61 @@
+#open-friends:not([hidden]) {
+  margin-left:auto; display:flex; align-items:center; gap:5px; min-height:40px; padding:6px 12px;
+  border:1px solid #a0e1cb40; border-radius:14px; background:#81cfad14; color:#eefaf3;
+  font:700 14px system-ui,sans-serif; box-shadow:none; text-shadow:none;
+}
+#open-friends svg { width:18px; color:#bde5d7 }
+#friend-count { color:#ffdc91 }
+.friend-host .room-details strong:before {
+  content:"친구"; display:inline-block; margin-right:6px; padding:2px 6px;
+  font-size:12px; border:1px solid #ffdc9177; border-radius:7px; color:#ffdc91;
+}
+#friends-modal,#profile-modal {
+  width:min(396px,calc(100vw - 28px)); max-width:none; max-height:88dvh;
+  padding:20px; border-radius:24px; border:1px solid #acd7ae52; margin:auto;
+  background:linear-gradient(160deg,#124f45,#052d27 64%); color:#f0fff7;
+  font:500 15px/1.45 system-ui,sans-serif; letter-spacing:-.35px;
+  box-shadow:0 20px 54px #0008; overscroll-behavior:contain;
+}
+:is(#friends-modal,#profile-modal)::backdrop { background:#00110fba; -webkit-backdrop-filter:blur(5px); backdrop-filter:blur(5px) }
+:is(#friends-modal,#profile-modal) h2 { color:#fff5da; font:750 21px/1.3 system-ui,sans-serif; margin:0; overflow-wrap:anywhere }
+:is(#friends-modal,#profile-modal) button {
+  background:#20594e; color:#eafff8; border:1px solid #c2f5dd44; border-radius:12px; padding:0 12px;
+  text-shadow:none; box-shadow:none; font:700 14px system-ui,sans-serif; min-height:44px;
+}
+:is(#friends-modal,#profile-modal) button:focus-visible { outline:2px solid #ffdc91; outline-offset:2px }
+#friends-modal[open] { display:flex; flex-direction:column; gap:12px }
+#friends-modal header { display:flex; align-items:center; justify-content:space-between }
+#friends-modal #close-friends,#profile-modal #profile-modal-close-btn {
+  font-size:26px; background:transparent; border:none; width:44px; margin-right:-8px;
+}
+#friend-list { overflow:auto; scrollbar-width:thin; min-height:64px }
+.friend-row { display:flex; align-items:center; gap:12px; padding:12px 0; border-top:1px solid #d8ffef26 }
+.friend-row > div { flex:1; min-width:0; overflow-wrap:anywhere }
+.friend-row .room-face,.friend-row .remove-friend { flex:none }
+#friends-modal .friend-room { padding:0; display:block; border:0; background:none; color:#ffdf92 }
+#friends-modal .remove-friend { color:#d2e9e1; font-size:13px; background:#001b1938 }
+.friends-empty { display:grid; justify-items:center; gap:10px; text-align:center; padding:12px 0 22px; color:#cce7dd }
+.friends-empty img { width:74px }
+.friends-empty b { color:#fff5da; font-size:17px }
+.friends-help,#friend-status,#profile-friend-status { margin:0; font-size:13px; color:#c3dfd7; word-break:keep-all }
+.friends-help { padding-top:14px; border-top:1px solid #d8ffef26; text-align:center }
+#friend-status { color:#ffceb7 }
+#friend-status:empty,#profile-friend-status:empty { display:none }
+#profile-modal { text-align:center }
+#profile-modal header { position:relative; display:grid; place-items:center; min-height:44px; padding-inline:38px }
+#profile-modal #profile-modal-close-btn { position:absolute; right:0; top:0 }
+#profile-modal #profile-friend { margin:12px 0 6px; border-radius:20px; padding-inline:18px; color:#36270f; background:#ffdc91 }
+#profile-modal #profile-friend.added { background:#20594e; color:#daffed }
+#profile-modal .pf-ring { margin-block:16px; background:conic-gradient(#ffda83 calc(var(--p) * 1%),#13322f 0) }
+#profile-modal .pf-ring:before { background:#0c3b35 }
+#profile-modal :is(.pf-ring b,.pf-stats b) { color:#fff4d5 }
+#profile-modal :is(.pf-ring small,.pf-stats div) { color:#d4efe4 }
+#profile-modal .pf-stats div { background:#031f1d6b }
+#profile-modal-titles { font-size:13px; color:#cae8dd; margin-top:14px }
+#profile-modal-titles p { margin:4px 0 }
+#profile-modal-titles > div { margin-top:8px }
+#profile-modal-titles .unearned {
+  display:inline-block; margin:3px; padding:5px 9px; border-radius:14px;
+  background:#244840; color:#c3d5ca; font-size:12px;
+}
+#profile-modal-titles summary { cursor:pointer; padding:12px 0; border-top:1px solid #bee3d630; color:#ffde97 }

@@ -633,6 +633,7 @@ body.in-lobby .game-container { max-width: 440px; }
 <link rel="stylesheet" href="desktop.css?v=1" media="(min-width:960px) and (min-height:501px)">
 <link rel="stylesheet" href="play.css?v=presence1">
 <link rel="stylesheet" href="invite.css?v=1">
+<link rel="stylesheet" href="friends.css?v=1">
 </head>
 <body>
 <script>try { const bg = localStorage.getItem('davinci_bg'); if (bg) document.documentElement.dataset.bg = bg; } catch (e) {}</script>
@@ -730,6 +731,10 @@ body.in-lobby .game-container { max-width: 440px; }
       </div>
       <section class="open-rooms" aria-labelledby="open-heading">
         <header><h3 id="open-heading">열린 방 <span id="room-count"></span></h3>
+          <button type="button" id="open-friends" aria-haspopup="dialog" hidden>
+            <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.7"/><path d="M2 20a7 7 0 0 1 14 0M15 4a3.5 3.5 0 0 1 0 7m2 3q5 1 5 6"/></svg>
+            친구 <span id="friend-count">0</span>
+          </button>
           <button id="refresh-rooms" aria-label="목록 새로고침"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
         </header>
         <div id="room-list"><div class="room-list-empty">방을 찾고 있어요…</div></div>
@@ -1026,10 +1031,24 @@ body.in-lobby .game-container { max-width: 440px; }
   </div>
 </div>
 
+<dialog id="friends-modal" aria-labelledby="friends-heading">
+  <header>
+    <h2 id="friends-heading">내 친구</h2>
+    <button type="button" id="close-friends" aria-label="친구 목록 닫기" autofocus>×</button>
+  </header>
+  <div id="friend-list"></div>
+  <p class="friends-help">내 친구 목록은 이 브라우저에만 저장돼요.</p>
+  <p id="friend-status" role="status"></p>
+</dialog>
+
 <!-- 프로필 조회 모달 -->
-<div id="profile-modal" class="modal-overlay hidden">
-  <div class="modal-content" style="text-align: center;">
-    <h2 id="profile-modal-nickname">닉네임</h2>
+<dialog id="profile-modal" aria-labelledby="profile-modal-nickname">
+    <header>
+      <h2 id="profile-modal-nickname">닉네임</h2>
+      <button id="profile-modal-close-btn" type="button" aria-label="프로필 닫기" autofocus>×</button>
+    </header>
+    <button id="profile-friend" type="button" hidden></button>
+    <p id="profile-friend-status" role="status"></p>
     <div id="profile-ring" class="pf-ring"><b><span id="profile-modal-winrate">0%</span><small>승률</small></b></div>
     <div class="pf-stats">
       <div><b id="profile-modal-total">0</b>판</div>
@@ -1037,9 +1056,7 @@ body.in-lobby .game-container { max-width: 440px; }
       <div><b id="profile-modal-losses">0</b>패</div>
     </div>
     <div id="profile-modal-titles"></div>
-    <button id="profile-modal-close-btn" class="close-btn">닫기</button>
-  </div>
-</div>
+</dialog>
 
 <!-- 추리 입력용 커스텀 모달 -->
 <div id="guess-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="guess-modal-title" aria-describedby="guess-modal-subtitle">
@@ -1101,6 +1118,9 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebas
 import { getDatabase, ref, set, onValue, update, get, remove, push, onDisconnect, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import { createPresence, offlineSince } from './presence.js?v=1';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInAnonymously, setPersistence, browserSessionPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+import { createFriends } from './friends.js?v=1';
+const friends = createFriends({roomFace, showCustomConfirm});
 
 const firebaseConfig = {
   apiKey: "AIzaSyD3uKIUUrGIYHZkpxD2QUjLcAJRmU8N0vo",
@@ -1307,6 +1327,7 @@ function loginErrorMessage(err) {
 let isRegistering = false;
 
 function enterAppAsUser(uid, profile, guest = false) {
+  friends.setAccount(guest ? null : uid);
   myAccountId = uid;
   myProfile = profile;
   isGuest = guest;
@@ -1618,20 +1639,21 @@ function renderTitleList(prof, isOwnProfile) {
   const equipped = prof && prof.equippedTitle;
   const ownedCount = Object.keys(owned).filter(k => owned[k]).length;
 
-  const chips = TITLE_LIST.map(t => {
+  const earned = [], locked = [];
+  for (const t of TITLE_LIST) {
     const has = !!owned[t.id];
     const isEquipped = equipped === t.id;
     const clickAttr = (has && isOwnProfile) ? `onclick="window.equipTitle('${t.id}')"` : '';
 
     if (has) {
       const badge = titleBadgeHtml(t.id, isEquipped ? 'badge-title-equipped' : '');
-      return `<span ${clickAttr} title="${t.desc}" style="display:inline-block; margin:3px; cursor:${isOwnProfile ? 'pointer' : 'default'};">${badge}</span>`;
-    }
-    return `<span title="${t.desc}" style="display:inline-block; margin:3px; padding:5px 9px; border-radius:14px; font-size:11px; font-weight:700; background:#ddd; color:#999; opacity:0.55;">${t.name}</span>`;
-  }).join('');
+      earned.push(`<span ${clickAttr} title="${t.desc}" style="display:inline-block; margin:3px; cursor:${isOwnProfile ? 'pointer' : 'default'};">${badge}</span>`);
+    } else locked.push(`<span class="unearned" title="${t.desc}">${t.name}</span>`);
+  }
 
-  const hint = isOwnProfile ? '<p style="font-size:11px; color:#888; margin:6px 0;">보유한 칭호를 클릭하면 닉네임 옆에 장착/해제할 수 있습니다.</p>' : '';
-  return `<p style="font-size:12px; color:#666; margin:10px 0 4px;">보유 칭호 (${ownedCount}/${TITLE_LIST.length})</p>${hint}<div>${chips}</div>`;
+  const hint = isOwnProfile && earned.length ? '<p>칭호를 누르면 닉네임 옆에 달거나 뗄 수 있어요.</p>' : '';
+  const more = locked.length ? `<details><summary>아직 얻지 못한 칭호</summary>${locked.join('')}</details>` : '';
+  return `<strong>보유 칭호 ${ownedCount} / ${TITLE_LIST.length}</strong>${hint}<div>${earned.join('')}</div>${more}`;
 }
 
 window.equipTitle = function(titleId) {
@@ -1645,7 +1667,9 @@ window.equipTitle = function(titleId) {
 
 window.showProfile = function(accountId) {
   if (!accountId) return;
+  const viewer = myAccountId;
   get(ref(db, `users/${accountId}`)).then((snap) => {
+    if (viewer !== myAccountId) return;
     if (!snap.exists()) return alert('[오류] 프로필 정보를 찾을 수 없습니다.');
     const prof = snap.val();
     const wins = prof.wins || 0;
@@ -1658,11 +1682,16 @@ window.showProfile = function(accountId) {
     document.getElementById('profile-modal-losses').innerText = Math.max(0, totalGames - wins);
     document.getElementById('profile-ring').style.setProperty('--p', rate);
     document.getElementById('profile-modal-titles').innerHTML = renderTitleList(prof, accountId === myAccountId);
-    document.getElementById('profile-modal').classList.remove('hidden');
+    friends.setProfile(accountId, prof.nickname);
+    const dialog = document.getElementById('profile-modal');
+    if (!dialog.open) {
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    }
   });
 };
 document.getElementById('profile-modal-close-btn').addEventListener('click', () => {
-  document.getElementById('profile-modal').classList.add('hidden');
+  document.getElementById('profile-modal').close();
 });
 
 let profileRetry;
@@ -1709,6 +1738,7 @@ onAuthStateChanged(auth, (user) => {
     presence.sync({});
     if (myAccountId) window.gameGuide?.close();
     stopRoomList?.();
+    friends.setAccount(null);
     for (const stop of profileSubscriptions.values()) stop?.();
     profileSubscriptions.clear();
     lastRoomSnapshotData = null;
@@ -1800,8 +1830,10 @@ function renderRoomList(allRooms) {
       && /^\d{4}$/.test(parts[2]) && allRooms[key] && !isZombieRoom(allRooms[key]);
   }).sort();
   activeRoomKeys = keys;
+  const hosts = [];
   document.getElementById('room-count').textContent = keys.length;
   if (!keys.length) {
+    friends.setRooms(hosts);
     list.innerHTML = '<div class="room-list-empty">아직 열린 방이 없어요. 첫 방을 만들어 보세요.</div>';
     return;
   }
@@ -1817,6 +1849,7 @@ function renderRoomList(allRooms) {
     const full = count >= max;
     const row = document.createElement('button');
     row.className = 'room-row';
+    if (host?.accountId) hosts.push({id:host.accountId, row, code:maskRoomCode(code)});
     row.innerHTML = `${roomFace(name)}
       <span class="room-details"><strong>${esc(name)}의 방</strong>
         <small>${ROOM_MODES[mode]} · ${maskRoomCode(code)} · 타일 ${tiles === 'auto' ? '자동' : esc(tiles)+'장'}</small>
@@ -1831,6 +1864,7 @@ function renderRoomList(allRooms) {
     return row;
   });
   list.replaceChildren(...rows);
+  friends.setRooms(hosts);
 }
 
 document.getElementById('refresh-rooms').addEventListener('click', async e => {
