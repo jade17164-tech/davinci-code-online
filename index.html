@@ -627,10 +627,11 @@ body.in-lobby .game-container { max-width: 440px; }
   .lb-sheet .lb-grab { display: none; }
 }
 </style>
-<link rel="stylesheet" href="guide.css?v=hint2">
+<link rel="stylesheet" href="guide.css?v=choices3">
 <link rel="stylesheet" href="login.css?v=06448d8">
 <link rel="stylesheet" href="rooms.css?v=5">
 <link rel="stylesheet" href="desktop.css?v=1" media="(min-width:960px) and (min-height:501px)">
+<link rel="stylesheet" href="play.css?v=rack3">
 </head>
 <body>
 <script>try { const bg = localStorage.getItem('davinci_bg'); if (bg) document.documentElement.dataset.bg = bg; } catch (e) {}</script>
@@ -737,6 +738,7 @@ body.in-lobby .game-container { max-width: 440px; }
     <div id="settings-sheet" class="lb-sheet" role="dialog" aria-label="설정">
       <div class="lb-grab"></div>
       <h3>설정</h3>
+      <button class="dismiss-sheet" type="button" aria-label="설정 닫기">×</button>
       <div class="lb-label">배경색</div>
       <div class="lb-swatches" id="bg-swatches">
         <button type="button" data-bg=""><i style="background:radial-gradient(ellipse at 50% 30%, #167a53, #063d29)"></i>초록 펠트</button>
@@ -752,9 +754,11 @@ body.in-lobby .game-container { max-width: 440px; }
     <div id="join-sheet" class="lb-sheet" role="dialog" aria-label="방 참가하기">
       <div class="lb-grab"></div>
       <h3>방 참가하기</h3>
+      <button class="dismiss-sheet" type="button" aria-label="참가 창 닫기">×</button>
       <div class="lb-label">친구에게 받은 방 코드</div>
       <div class="lb-code4" data-target="room-input" data-label="방 코드"></div>
       <input type="hidden" id="room-input">
+      <div id="join-error" role="alert"></div>
       <label class="lb-check"><input type="checkbox" id="spectator-mode-checkbox"> 관전으로 참가</label>
       <button id="btn-join-room" class="lb-big green" style="margin-top:12px;">참가하기</button>
     </div>
@@ -907,6 +911,7 @@ body.in-lobby .game-container { max-width: 440px; }
 
         <div id="turn-steps" class="hidden"></div>
         <div id="turn-edge"></div>
+        <button type="button" id="table-view" hidden>전체 보기</button>
 
         <div id="board3d-wrap">
           <canvas id="board3d-gl"></canvas>
@@ -936,13 +941,13 @@ body.in-lobby .game-container { max-width: 440px; }
         </div>
 
         <div id="my-section-container">
-          <h3 style="font-size:14px; margin:4px 0;" id="my-hand-title">내 타일 (수동 배치 시스템)</h3>
+          <h3 id="my-hand-title">내 패</h3>
           <div id="my-hand" class="hand"></div>
         </div>
 
         <div id="action-buttons-container" style="margin-top: 12px;">
           <div class="btn-group">
-            <button id="end-turn-btn" disabled style="width:100%; background:#27ae60; padding:12px; font-size:14px;">턴 넘기기 (종료)</button>
+            <button id="end-turn-btn" disabled style="width:100%; background:#27ae60; padding:12px; font-size:14px;">턴 넘기기</button>
           </div>
         </div>
 
@@ -1021,12 +1026,13 @@ body.in-lobby .game-container { max-width: 440px; }
 </div>
 
 <!-- 추리 입력용 커스텀 모달 -->
-<div id="guess-modal" class="modal-overlay hidden">
+<div id="guess-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="guess-modal-title" aria-describedby="guess-modal-subtitle">
   <div class="modal-content" style="text-align: center;">
     <h2 id="guess-modal-title">숫자 추리</h2>
     <p id="guess-modal-subtitle" style="font-size: 14px; margin-bottom: 12px;"></p>
+    <div id="guess-context"></div>
     <div id="guess-numgrid" class="guess-numgrid"></div>
-    <button id="guess-cancel-btn" style="background: #7f8c8d; width: 100%;">취소</button>
+    <button type="button" id="guess-cancel-btn">다른 타일 고르기</button>
   </div>
 </div>
 
@@ -1046,8 +1052,8 @@ body.in-lobby .game-container { max-width: 440px; }
 <script src="vendor/three.r128.min.js"></script>
 <script src="vendor/GLTFLoader.js"></script>
 <script src="dash.js?v=joker2"></script>
-<script src="guide.js?v=hint-voice2"></script>
-<script src="board3d.js?v=guide1"></script>
+<script src="guide.js?v=choices3"></script>
+<script src="board3d.js?v=rack3"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getDatabase, ref, set, onValue, update, get, remove, push, onDisconnect, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
@@ -1226,7 +1232,11 @@ document.getElementById('btn-open-idlogin').addEventListener('click', () => open
 document.getElementById('auth-join-link').addEventListener('click', () => openAuthSheet('register'));
 document.getElementById('auth-tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { authMode = b.dataset.m; renderAuthMode(); } });
 authDim.addEventListener('click', () => openAuthSheet(null));
-authSheet.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') document.getElementById('btn-auth-submit').click(); });
+authSheet.addEventListener('keydown', e => {
+  if (e.isComposing) return;
+  if (e.key === 'Escape') openAuthSheet(null);
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT') document.getElementById('btn-auth-submit').click();
+});
 
 function loginErrorMessage(err) {
   const code = err && err.code ? err.code : '';
@@ -1800,20 +1810,35 @@ document.getElementById('btn-return-lobby').addEventListener('click', forceRetur
 
 // 폰에서 보드 타일을 탭하면 손을 뗄 때 창이 뜨고, 이어서 브라우저가 같은 자리에 클릭을 한 번 더 보낸다.
 // 그 클릭이 방금 뜬 숫자 버튼에 떨어져 저절로 추리되지 않도록, 창이 뜬 직후의 누름은 무시한다.
-let guessModalOpenedAt = 0;
-const tooSoonAfterOpen = () => performance.now() - guessModalOpenedAt < 400;
-document.getElementById('guess-cancel-btn').addEventListener('click', () => {
-  if (tooSoonAfterOpen()) return;
-  document.getElementById('guess-modal').classList.add('hidden');
+const guessModal = document.getElementById('guess-modal');
+let guessModalOpenedAt = 0, guessOpener;
+function closeGuess() {
+  guessModal.classList.add('hidden');
+  guessOpener?.focus({preventScroll:true});
+  guessOpener = null;
+}
+document.getElementById('guess-cancel-btn').addEventListener('click', closeGuess);
+guessModal.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeGuess();
+  if (e.key !== 'Tab') return;
+  const buttons = guessModal.querySelectorAll('button');
+  const first = buttons[0], last = buttons[buttons.length-1];
+  if ((e.shiftKey && e.target === first) || (!e.shiftKey && e.target === last)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  }
 });
 for (let n = 0; n <= 12; n++) {
   const b = document.createElement('button');
   b.type = 'button';
   b.textContent = n === 12 ? '- 조커' : n;
   if (n === 12) b.className = 'joker';
-  b.addEventListener('click', () => {
-    if (tooSoonAfterOpen()) return;
-    document.getElementById('guess-modal').classList.add('hidden');
+  let pressedAt = 0;
+  b.addEventListener('pointerdown', () => { pressedAt = performance.now(); });
+  b.addEventListener('click', event => {
+    if (guessModal.classList.contains('hidden')) return;
+    if (event.detail && pressedAt <= guessModalOpenedAt && performance.now()-guessModalOpenedAt < 400) return;
+    closeGuess();
     executeGuess(currentGuessTarget.pid, currentGuessTarget.idx, n === 12 ? -1 : n);
   });
   document.getElementById('guess-numgrid').appendChild(b);
@@ -1900,9 +1925,12 @@ if (screen.orientation && screen.orientation.lock && document.documentElement.re
 
 // 게임 화면이 보이는 동안 body에 in-game을 단다. 3D 보드와 함께 전체 화면 배치를 켠다.
 const gameScreenEl = document.getElementById('game-screen');
+const tableView = document.getElementById('table-view');
+tableView.onclick = () => Board3D.resetCam();
 new MutationObserver(() => {
   const was = document.body.classList.contains('in-game');
   if (document.body.classList.toggle('in-game', !gameScreenEl.classList.contains('hidden')) !== was) {
+    if (was && board3dReady) Board3D.resetCam();
     window.dispatchEvent(new Event('resize'));   // 3D 렌더러는 창 크기가 바뀔 때만 다시 잰다
   }
 }).observe(gameScreenEl, { attributes: true, attributeFilter: ['class'] });
@@ -1929,9 +1957,12 @@ const createCodeInput = document.getElementById('create-room-input');
 const joinSheet = document.getElementById('join-sheet');
 const settingsSheet = document.getElementById('settings-sheet');
 const lobbyContent = lobbyScreenEl.querySelectorAll(':scope > .lb-top, :scope > .lb-hero, :scope > .lb-menu');
+const joinError = document.getElementById('join-error');
+let sheetOpener;
 function setSheet(which) {
-  const wasCreating = createSheet.classList.contains('open');
-  lobbyContent.forEach(el => { el.inert = which === 'create'; });
+  if (which) sheetOpener = document.activeElement;
+  joinError.textContent = '';
+  lobbyContent.forEach(el => { el.inert = !!which; });
   joinSheet.classList.toggle('open', which === 'join');
   createSheet.classList.toggle('open', which === 'create');
   settingsSheet.classList.toggle('open', which === 'settings');
@@ -1941,8 +1972,11 @@ function setSheet(which) {
     renderCreateOptions();
     createSheet.scrollTop = 0;
     document.getElementById('create-title').focus({preventScroll:true});
-  } else if (wasCreating && !which && !lobbyScreenEl.classList.contains('hidden')) {
-    document.getElementById('btn-open-create').focus({preventScroll:true});
+  } else if (which === 'settings') {
+    settingsSheet.querySelector('.dismiss-sheet').focus({preventScroll:true});
+  } else if (!which && sheetOpener && !lobbyScreenEl.classList.contains('hidden')) {
+    sheetOpener.focus({preventScroll:true});
+    sheetOpener = null;
   }
   // 폰 키보드가 뜨려면 누른 그 순간에 바로 포커스해야 한다
   if (which === 'join') {
@@ -1969,8 +2003,10 @@ markBg();
 document.getElementById('btn-open-create').addEventListener('click', () => setSheet('create'));
 createDim.addEventListener('click', () => setSheet(null));
 document.getElementById('close-create').addEventListener('click', () => setSheet(null));
-createSheet.addEventListener('keydown', e => {
-  if (e.key === 'Escape') setSheet(null);
+for (const btn of lobbyScreenEl.querySelectorAll('.dismiss-sheet')) btn.onclick = () => setSheet(null);
+lobbyScreenEl.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !e.isComposing && createDim.classList.contains('open') &&
+      document.getElementById('room-choice-modal').classList.contains('hidden')) setSheet(null);
 });
 document.getElementById('btn-dice').addEventListener('click', rollRoomCode);
 // 방 코드 네 칸. 화면은 칸 네 개, 값은 숨긴 input(room-input 등)에 모아 둔다 — 나머지 코드는 그 값을 읽는다.
@@ -1986,16 +2022,29 @@ document.querySelectorAll('.lb-code4').forEach(wrap => {
     return b;
   });
   const collect = () => { hidden.value = boxes.map(b => b.value).join(''); };
+  function writeDigits(index, digits) {
+    // 목록에서 앞 두 칸이 채워져 있어도 전체 코드는 첫 칸부터 붙여 넣는다.
+    const start = digits.length === 4 ? 0 : index;
+    const chunk = digits.slice(0, 4 - start);
+    [...chunk].forEach((d,k) => { boxes[start+k].value = d; });
+    const next = boxes[Math.min(3,start+chunk.length)];
+    next.focus();
+    next.select();
+    collect();
+    joinError.textContent = '';
+  }
   boxes.forEach((b, i) => {
+    b.addEventListener('paste', event => {
+      const digits = event.clipboardData?.getData('text').replace(/\D/g,'');
+      if (!digits) return;
+      event.preventDefault();
+      if (digits.length <= 4) writeDigits(i,digits);
+    });
     b.addEventListener('input', () => {
-      const digits = b.value.replace(/\D/g, '');
-      if (digits.length > 1) {   // 붙여 넣기나 자동 입력
-        digits.slice(0, 4 - i).split('').forEach((d, k) => { boxes[i + k].value = d; });
-        boxes[Math.min(i + digits.length, 3)].focus();
-      } else {
-        b.value = digits;
-        if (digits && boxes[i + 1]) boxes[i + 1].focus();
-      }
+      const digits = b.value.replace(/\D/g,'');
+      if (digits) return writeDigits(i,digits);
+      b.value = '';
+      joinError.textContent = '';
       collect();
     });
     b.addEventListener('keydown', e => {
@@ -2044,14 +2093,23 @@ document.getElementById('btn-join-room').addEventListener('click', joinByCode);
 const ROOM_MODES = ['solo', 'team'], ROOM_TILES = ['auto', '3', '4', '5'];
 function joinByCode() {
   const code = document.getElementById('room-input').value.trim();
-  if (!/^\d{4}$/.test(code)) return alert("[오류] 방 코드는 숫자 4자리입니다! (예: 1234)");
+  if (!/^\d{4}$/.test(code)) {
+    joinError.textContent = '방 코드 네 자리를 모두 입력해 주세요.';
+    [...joinSheet.querySelectorAll('.lb-code4 input')].find(b => !b.value)?.focus();
+    return;
+  }
   const combos = ROOM_MODES.flatMap(m => ROOM_TILES.map(t => ({ m, t })));
   Promise.all(combos.map(c => get(ref(db, `rooms/${c.m}_${c.t}_${code}`)))).then(snaps => {
     const found = combos.filter((c, i) => {
       const d = snaps[i].val();
       return d && (Object.keys(d.players || {}).length > 0 || Object.keys(d.spectators || {}).length > 0);
     });
-    if (found.length === 0) return alert(`[오류] ${code}번 방이 없습니다. 번호를 확인해 주세요.`);
+    if (!joinSheet.classList.contains('open') || document.getElementById('room-input').value !== code) return;
+    if (found.length === 0) {
+      joinError.textContent = code + '번 방을 찾지 못했어요. 방 코드를 확인해 주세요.';
+      joinSheet.querySelector('.lb-code4 input').focus();
+      return;
+    }
     const go = c => {
       document.getElementById('game-mode-select').value = c.m;
       document.getElementById('tile-count-select').value = c.t;
@@ -2059,6 +2117,8 @@ function joinByCode() {
     };
     if (found.length === 1) return go(found[0]);
     showRoomChoice(code, found, go);
+  }).catch(() => {
+    if (joinSheet.classList.contains('open')) joinError.textContent = '방을 찾을 수 없어요. 연결을 확인하고 다시 눌러 주세요.';
   });
 }
 // 같은 번호의 방이 설정만 다르게 여러 개일 때 고르게 한다
@@ -2932,8 +2992,10 @@ function updateGameUI(data) {
       return `<div class="tile ${tileCls(t)} ${sharedRevClass}" style="${isTeammate && !t.revealed ? 'border:2px dashed #3498db;' : ''}">${tileVal(t)}${sharedBadge}</div>`;
     } else {
       const coverClass = t.color === 'black' ? 'cover-black' : 'cover-white';
-      const clickAttr = canGuess ? `onclick="guessOtherTile('${safeId(pId)}', ${displayIdx})"` : '';
-      return `<div class="tile ${coverClass}" ${clickAttr} style="cursor: ${canGuess ? 'pointer' : 'not-allowed'};">?</div>`;
+      const label = `${displayIdx+1}번째 ${t.color === 'black' ? '검은' : '흰'} 타일`;
+      return canGuess
+        ? `<button type="button" class="tile ${coverClass}" aria-label="${label} 추리" onclick="guessOtherTile('${safeId(pId)}', ${displayIdx})">?</button>`
+        : `<div class="tile ${coverClass}" aria-label="${label}">?</div>`;
     }
   }).join('');
 
@@ -2997,8 +3059,12 @@ function initBoard3D() {
     return useFlatBoard();
   }
   canvas.addEventListener('webglcontextlost', useFlatBoard, {once:true});
+  Board3D.onFocus(index => {
+    tableView.hidden = index == null;
+    if (index != null) setFeed('log',true);
+  });
   Board3D.setFit(0.88);     // 테이블을 화면에 더 꽉 채운다
-  Board3D.setGlyph(0.84);   // 숫자 크기 (비교해보고 고른 값)
+  Board3D.setGlyph(1);
   Board3D.onPick(p => {
     if (p.type === 'target') {
       const pid = board3dSeats[p.pi];
@@ -3375,8 +3441,33 @@ function guessTarget(data, pid, idx) {
   return tile && !tile.revealed ? tile : null;
 }
 
+// 추리하는 동안 판을 가려도 비교할 수 있도록 공개된 패와 내 패만 숫자로 표시한다.
+function guessContext(data, pid, idx) {
+  const box = document.getElementById('guess-context');
+  box.replaceChildren();
+  function row(title, tiles, mine) {
+    const line = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = title;
+    line.append(name);
+    const rack = document.createElement('div');
+    tiles.forEach((t,i) => {
+      const face = document.createElement('span');
+      face.className = tileCls(t);
+      face.textContent = mine || t.revealed ? (t.num === -1 ? '−' : t.num) : '?';
+      if (!mine && i === idx) face.classList.add('selected');
+      rack.append(face);
+    });
+    line.append(rack);
+    box.append(line);
+  }
+  row('상대',sortHandForDisplay(data.players[pid].hand),false);
+  row('나',data.players[myPlayerId].hand,true);
+}
 window.guessOtherTile = function(targetPlayerId, tileIdx) {
+  const roomAtClick = roomRef;
   get(roomRef).then((snapshot) => {
+    if (roomAtClick !== roomRef || !guessModal.classList.contains('hidden')) return;
     const data = snapshot.val();
     const target = guessTarget(data, targetPlayerId, tileIdx);
     if (!target) return;
@@ -3384,9 +3475,14 @@ window.guessOtherTile = function(targetPlayerId, tileIdx) {
     const color = target.color === 'black' ? '검은색' : '흰색';
 
     currentGuessTarget = { pid: targetPlayerId, idx: tileIdx };
-    document.getElementById('guess-modal-subtitle').textContent = `${targetName} 님의 ${tileIdx + 1}번째 ${color} 타일은 무엇일까요?`;
+    document.getElementById('guess-modal-subtitle').textContent = `${targetName} 님의 ${tileIdx + 1}번째 ${color} 타일`;
+    guessContext(data,targetPlayerId,tileIdx);
+    guessOpener = document.activeElement;
     guessModalOpenedAt = performance.now();
-    document.getElementById('guess-modal').classList.remove('hidden');
+    guessModal.classList.remove('hidden');
+    const selected = guessModal.querySelector('.selected');
+    selected.parentElement.scrollLeft = selected.offsetLeft - (selected.parentElement.clientWidth - selected.offsetWidth)/2;
+    document.getElementById('guess-cancel-btn').focus({preventScroll:true});
   });
 }
 

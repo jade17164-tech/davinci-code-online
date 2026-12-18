@@ -114,12 +114,13 @@ html:has(#rules-modal[open],#guide-stage:not([hidden])) { overflow:hidden }
 #guide-stage #guide-actions { grid-row:5; width:min(90%,640px); margin:auto }
 #guide-stage #guide-actions button { padding:6px; font-size:15px; border-color:#846344; background:#392616 }
 #guide-stage #guide-actions button.primary { background:linear-gradient(#ffebac,#edbb49); color:#291903 }
-#guide-pointer {
+#guide-pointer,.guide-option {
+  pointer-events:none;
   position:absolute; width:clamp(32px,min(10vw,8vh),72px); aspect-ratio:.86;
   border-radius:9px; border:3px solid #ffe064; transform:translate(-50%,-50%);
   box-shadow:0 0 12px #ffbf24,inset 0 0 7px #ffbc4266; animation:guide-glow .9s infinite alternate;
 }
-#guide-pointer::before {
+#guide-pointer::before,.guide-option::before {
   content:''; position:absolute; top:-18px; left:calc(50% - 9px); border:9px solid transparent;
   border-top:11px solid #ffdc60;
 }
@@ -140,12 +141,17 @@ html:has(#rules-modal[open],#guide-stage:not([hidden])) { overflow:hidden }
 #guide-stage button:disabled { opacity:.48; cursor:default }
 #guide-stage #guide-guess button:disabled { text-decoration:line-through }
 #guide-stage.nudge #guide-line, #guide-stage.nudge #guide-guess p { color:#ffdd78 }
-#guide-stage.nudge:not(.guessing) :is(#guide-pointer, #guide-actions .primary, #guide-flat button),
+#guide-stage.nudge:not(.guessing) :is(#guide-pointer, .guide-option, #guide-actions .primary, #guide-flat button),
 #guide-stage.nudge #guide-guess > div {
   outline:3px solid #fff1a4; outline-offset:2px; border-radius:10px;
   box-shadow:0 0 18px #ffca3b;
 }
-#guide-stage.nudge #guide-pointer { animation:none }
+#guide-stage.nudge :is(#guide-pointer,.guide-option) { animation:none }
+#guide-board.multiple :is(#guide-pointer,.guide-option) { border-width:2px }
+@media (prefers-reduced-motion:no-preference) {
+  #guide-board.choosing :is(#guide-pointer,.guide-option)::before { animation:guide-point 1.3s ease-in-out infinite }
+  @keyframes guide-point { 50% { transform:translateY(-5px) } }
+}
 #guide-flat:not([hidden]) {
   position:absolute; inset:10% 0 0; display:flex; flex-direction:column; align-items:center; justify-content:space-evenly;
 }
@@ -201,7 +207,7 @@ html:has(#rules-modal[open],#guide-stage:not([hidden])) { overflow:hidden }
   #guide-stage .guide-mascot { width:48px }
 }
 @media (prefers-reduced-motion:reduce) {
-  #guide-pointer, .guide-wave i, #guide-stage.missed #guide-flat .mark { animation:none }
+  #guide-pointer, .guide-option, .guide-wave i, #guide-stage.missed #guide-flat .mark { animation:none }
 }
 .guide-mascot { aspect-ratio:1 }
 .dash-model {

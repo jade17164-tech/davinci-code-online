@@ -44,6 +44,7 @@
   let lastCoachStep;
   let table, welcomeKey, coaching, beforeLogin, lastFocus;
   let current = -1, frame, elapsed, lastTime, marker, cue, choices, state;
+  const pointers = [id('guide-pointer')];
   // 양수는 정답 뒤의 진행 순서다. 오답에서는 패를 공개한 채 재시도를 기다린다.
   const MISSED = -1;
   let guessing = false, reminder = '', soundPlaying, resumeAudio;
@@ -241,7 +242,7 @@
         table = createBoard3D('dash-');
         table.mount({canvas:id('guide-gl'), app:board, labels:id('guide-labels')});
         table.onPick(choose);
-        table.setGlyph(.84);
+        table.setGlyph(1);
         table.setFit(.95);
         id('guide-gl').addEventListener('webglcontextlost', useFlatTable, {once:true});
       } catch {
@@ -331,8 +332,9 @@
     } else {
       button('힌트 보기', () => help());
     }
-    if (current) button('처음부터', () => play());
-    else button('다시 듣기', () => speak(reminder || 1));
+    // 계속 추리를 누른 자리에 처음부터 버튼이 생기면 두 번째 터치로 진행을 잃는다.
+    if (current && current < mainSteps) button('처음부터', () => play());
+    else button('다시 듣기', () => speak(soundPlaying));
   }
 
   function selectNumber(show, answered = false) {
@@ -498,6 +500,10 @@
       const name = (drawn.color === 'black' ? '검은 ' : '흰 ') + drawn.num;
       highlight(drawn.id, '내 ' + name + ' 공개 · 상대 차례');
     }
+    if (current >= mainSteps) {
+      const remaining = other.filter(t => !t.revealed).length;
+      id('guide-step').textContent = `연속 추리  ·  ${remaining}장 남음`;
+    }
     const decks = {black:13, white:13};
     for (const t of [...hand, ...other, pending, otherPending]) if (t) decks[t.color]--;
     const canDraw = (sound === 12 || sound === 4) && !cue;
@@ -505,7 +511,18 @@
       ? [{pi:1, idx:other.findIndex(t => t.id === marker)}] : [];
     state = {n:2, mode:'solo', turn, players:[{name:'나', hand, pending},{name:'상대',hand:other,pending:otherPending}],
       decks, slots, canDraw, targets};
-    id('guide-pointer').hidden = !marker;
+    // 조커 자리와 첫 뽑기는 정답이 여러 개다. 한 곳만 가리키지 않는다.
+    const count = !table || !marker ? 0 : marker === 'slot' ? slots.length :
+      marker === 'deck' && sound === 12 ? 2 : 1;
+    while (pointers.length < count) {
+      const extra = document.createElement('div');
+      extra.className = 'guide-option';
+      extra.setAttribute('aria-hidden','true');
+      board.append(extra);
+      pointers.push(extra);
+    }
+    pointers.forEach((pointer,i) => { pointer.hidden = i >= count; });
+    board.classList.toggle('multiple',count > 1);
     board.classList.toggle('choosing', !guessing && (canDraw || slots.length > 0 || targets.length > 0));
     if (table) table.update(state);
     else flatTable(state);
@@ -513,12 +530,15 @@
 
   function point() {
     if (!table || !marker) return;
-    const pos = table.locate(marker);
-    if (!pos) return;
-    dash?.aim(pos);
-    const pointer = id('guide-pointer');
-    pointer.style.left = pos.x + 'px';
-    pointer.style.top = pos.y + 'px';
+    let x = 0, y = 0, visible = 0;
+    for (let i=0; i<pointers.length && !pointers[i].hidden; i++) {
+      const pos = table.locate(marker,i);
+      if (!pos) continue;
+      pointers[i].style.left = pos.x + 'px';
+      pointers[i].style.top = pos.y + 'px';
+      x += pos.x; y += pos.y; visible++;
+    }
+    if (visible) dash?.aim({x:x/visible, y:y/visible});
   }
   function tick(now) {
     if (stage.hidden || current < 0) return;
@@ -574,11 +594,11 @@
     labelVoice();
     controls();
     const {sound, heading, message} = scenes[index];
-    id('guide-step').textContent = index < mainSteps ? `튜토리얼  ·  ${index + 1} / ${mainSteps}` : '튜토리얼  ·  연속 추리';
+    if (index < mainSteps) id('guide-step').textContent = `튜토리얼  ·  ${index + 1} / ${mainSteps}`;
     title.textContent = '대시  ·  ' + heading;
     line.textContent = message;
     title.focus({preventScroll:true});
-    progress.style.setProperty('--done', Math.min(index / mainSteps,1));
+    progress.style.setProperty('--done', index / scenes.length);
     lastTime = performance.now();
     dash?.show(mascot, sound, table, hello);
     speak(sceneSound(sound));

@@ -3,17 +3,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>다빈치 코드 · 로비와 대기실 미리보기</title>
+<link rel="icon" href="../../icons/icon-192.png">
 <style>
 * { box-sizing:border-box }
 body { margin:auto; background:#eaece6; color:#193d33; font:600 15px system-ui,sans-serif; text-align:center }
-nav { padding:12px 0; display:flex; justify-content:center; gap:8px; flex-wrap:wrap }
+nav { padding:9px 0; display:flex; justify-content:center; gap:8px; flex-wrap:wrap }
 a { color:inherit; padding:8px 12px; border-radius:32px; text-decoration:none }
 a[aria-current=true] { background:#163c34; color:white }
 main{margin:auto;overflow:hidden}iframe { display:block; transform-origin:0 0; border:0; border-radius:22px; box-shadow:0 6px 16px #13352936 }
 p { margin:12px 0; font-size:13px }
-@media(max-width:365px){nav{gap:2px}a{padding:8px}}
+@media(max-width:560px){nav{gap:2px;font-size:13px}a{padding:8px 6px}}
 </style>
-<nav><a href="#login">로그인</a><a href="#lobby">로비</a><a href="#create">방 만들기</a><a href="#waiting">대기실</a><a href="#team">팀전</a></nav>
+<nav><a href="#login">로그인</a><a href="#lobby">로비</a><a href="#create">방 만들기</a><a href="#waiting">대기실</a><a href="#team">팀전</a><a href="#play">대국</a></nav>
 <nav id="devices"><a href="?device=desktop">PC</a><a href="?device=mobile">모바일</a></nav>
 <main><iframe title="가상 참가자와 보는 게임 화면"></iframe></main>
 <p>미리보기 전용 · 달빛 곰의 방 코드는 1720이에요.</p>
@@ -21,8 +22,9 @@ p { margin:12px 0; font-size:13px }
 const mobile=new URLSearchParams(location.search).get('device')==='mobile';
 const preview=document.querySelector('iframe');
 function fit(){
-  const w=mobile?Math.min(405,innerWidth):Math.max(1200,Math.min(innerWidth,1440));
-  const scale=Math.min(1,innerWidth/w);
+  const available=document.documentElement.clientWidth;
+  const w=mobile?Math.min(405,available):Math.max(1200,Math.min(available,1440));
+  const scale=Math.min(1,available/w);
   const h=mobile?Math.max(570,Math.min(876,innerHeight-160)):Math.max(730,Math.min(950,(innerHeight-160)/scale));
   Object.assign(preview.parentElement.style,{width:w*scale+'px',height:h*scale+'px'});
   Object.assign(preview.style,{width:w+'px',height:h+'px',transform:'scale('+scale+')'});
@@ -30,6 +32,7 @@ function fit(){
 fit();
 window.addEventListener('resize',fit);
 let html = await (await fetch('../../index.html',{cache:'no-store'})).text();
+html=html.replace(/((?:src|href)="[^"?]+\.(?:css|js)\?v=)[^"]+/g,'$1'+Date.now());
 for (const name of ['app','auth','database']) {
   html = html.replaceAll('https://www.gstatic.com/firebasejs/10.8.0/firebase-'+name+'.js',
     './prototype/sim/fake-'+(name==='database'?'db':name)+'.js?v=rooms1');
@@ -60,8 +63,20 @@ async function load(){
   const rooms={solo_auto_1720:room([2,1]),team_auto_2406:room([3,4,5],'team'),solo_4_8319:room([1],'solo','4')};
   const key=team?'team_auto_2406':'solo_auto_1720';
   const session={currentRoomKey:key,rawRoomCode:team?'2406':'1720',myPlayerId:'p0',myNickname:names[0],isHost:true,isSpectator:false,accountId:'u0'};
-  const resume=view==='waiting'||team;
+  const resume=view==='waiting'||team||view==='play';
   if(resume) rooms[key]=team?room([0,1,2,3],'team'):room([0,1,2]);
+  if(view==='play'){
+    // 같은 패로 배치, 추리, 연속 추리와 턴 넘기기를 비교한다.
+    const game=rooms[key];
+    const tile=(color,num,revealed=false)=>({id:color+num,color,num,revealed});
+    const b=(n,r)=>tile('black',n,r), w=(n,r)=>tile('white',n,r);
+    game.gameState='playing';
+    game.players.p0.hand=[w(2),b(6),w(6),b(10),w(11)];
+    game.players.p1.hand=[b(0),w(4,true),b(5),b(7,true),w(9)];
+    game.players.p2.hand=[w(1),b(3),w(5),b(11,true)];
+    game.blackDeck=[b(-1),b(1),b(2),b(4),b(9),b(8)];
+    game.whiteDeck=[w(10),w(0),w(3),w(7),w(8),w(-1)];
+  }
   window.__server.reset({users,rooms});
   const head='<head><base href="'+new URL('../../',location.href).href+'">'+
     '<script>window.__cfg={signedOut:'+(view==='login')+',uid:"u0",name:"여행하는 오징어"};'+

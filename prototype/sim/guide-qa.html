@@ -153,13 +153,25 @@ button.onclick = async () => {
     key(5).click();
     check(voiceFile()==='risk.mp3','연속 추리 선택지 설명 음성');
     check(otherRevealed() === 3 && find('#guide-actions .primary').textContent === '계속 추리','정답 뒤 계속 추리 또는 턴 넘기기 선택');
-    find('#guide-actions .primary').click();
+    function continueTwice(remaining) {
+      const next = find('#guide-actions .primary');
+      const rect = next.getBoundingClientRect();
+      next.click();
+      const stepLabel = () => find('#guide-step').textContent.includes(remaining+'장 남음');
+      check(stepLabel() && otherRevealed() === 5-remaining, '계속 추리 후 남은 타일 '+remaining+'장 표시');
+      // 모바일에서 같은 곳을 연달아 누르면 첫 버튼이 사라져도 다음 버튼이 눌린다.
+      const again = frame.contentDocument.elementFromPoint(rect.left+rect.width*.7, rect.top+rect.height/2);
+      again.click();
+      check(stepLabel() && find('#guide-flat [data-target]') && otherRevealed() === 5-remaining,
+        '계속 추리 연타 후에도 진행 유지 · 남은 타일 '+remaining+'장');
+    }
+    continueTwice(2);
     find('#guide-flat [data-target]').click();
     key(7).click();
     check(exposed()?.textContent === '6' && otherRevealed() === 3,'연속 추리 실패 시 새로 뽑지 않고 같은 검은 6 공개');
     find('#guide-actions .primary').click();
     key(9).click();
-    find('#guide-actions .primary').click();
+    continueTwice(1);
     check(voiceFile()==='scene17.mp3' && find('#guide-line').textContent.includes('11로 확정'),'조커를 제외하고 11을 추리하는 설명');
     find('#guide-flat [data-target]').click();
     key(11).click();
