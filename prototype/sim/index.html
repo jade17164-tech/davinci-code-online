@@ -34,7 +34,9 @@
     <option value="prototype/sim/versions/deployed.html">지금 배포본</option>
     <option value="index.html" selected>새 수정 (로컬 index.html)</option>
   </select></label>
-  <label>인원 <select id="n"><option>2</option><option>3</option><option>4</option></select></label>
+  <label>인원 <select id="n"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option value="team">2:2 팀전</option></select></label>
+  <label>시작 타일 <select id="tiles"><option value="auto">자동</option><option>3</option><option>4</option><option>5</option></select></label>
+  <label><input type="checkbox" id="once">한 판만</label>
   <label>네트워크 <select id="lat">
     <option value="30">빠름 (30ms)</option><option value="150" selected>보통 (150ms)</option><option value="500">느림 (500ms)</option>
   </select></label>
@@ -57,7 +59,7 @@
 const $ = id => document.getElementById(id);
 const server = window.__server;
 const ROOM = 'SIMROOM';
-const NAMES = ['나', '명관', '앨리스', '밥'];
+const NAMES = ['나', '명관', '앨리스', '밥', '하늘', '바다'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const key = t => Number(t.num) * 2 + (t.color === 'black' ? 0 : 1);
@@ -135,7 +137,7 @@ function seedTree(n) {
   }
   return { users, rooms: { [ROOM]: {
     // 'beginner'는 알림을 창 대신 기록 목록으로 보여준다. 기본값이면 매 행동마다 알림창이 보드를 가린다.
-    gameState: 'waiting', hostId: 'p0', gameMode: 'solo', tileSetting: 'auto', logMode: 'beginner',
+    gameState: 'waiting', hostId: 'p0', gameMode: cfg.team ? 'team' : 'solo', tileSetting: cfg.tiles, logMode: 'beginner',
     turnIndex: 0, lastLog: '대기실 생성', players,
   } } };
 }
@@ -185,12 +187,20 @@ function check(when) {
       errs.push(`순서: ${p.name}의 패 ${nj.map(label).join(',')}`); break;
     }
   });
+  // 판정에 실패한 알림이나 화면 스크립트 오류도 '통과'로 덮지 않는다.
+  const problem = [...$('log').querySelectorAll('.err, .warn')].find(el => /오류|실패|알림창/.test(el.textContent));
+  if (problem && !stats.bad) errs.push(problem.textContent);
   if (errs.length) {
     stats.bad += errs.length;
     errs.forEach(e => log('검사 ' + when, e, 'err'));
     clients.forEach(c => c.wrap.classList.toggle('hit', errs.some(e => e.includes(c.name))));
     $('verdict').className = 'bad';
     $('verdict').textContent = '오류 발견 — ' + errs[0];
+    return false;
+  }
+  if (stats.bad) {
+    $('verdict').className = 'bad';
+    $('verdict').textContent = '오류 발견 — 기록을 확인하세요';
     return false;
   }
   return true;
@@ -216,7 +226,7 @@ async function botStep(c) {
     stats.actions++;
     return;
   }
-  if (ids[r.turnIndex] !== c.pid) return;
+  if (ids[r.turnIndex] !== c.pid || ids.some(id => r.players[id].unplacedPool?.length)) return;
   if (hand.length && hand.every(t => t.revealed)) return;
   const st = ev(c, '({drawn: hasDrawnThisTurn, ok: hasGuessedSuccessThisTurn})') || {};
   const b = (r.blackDeck || []).length, wh = (r.whiteDeck || []).length;
@@ -234,7 +244,7 @@ async function botStep(c) {
   // 지목: 화면에 보이는 순서(sortHandForDisplay) 기준 인덱스를 넘긴다. 실제 클릭과 같은 경로다.
   const targets = [];
   ids.forEach(pid => {
-    if (pid === c.pid) return;
+    if (pid === c.pid || (cfg.team && r.players[pid].team === me.team)) return;
     const h = r.players[pid].hand || [];
     if (h.length && h.every(t => t.revealed)) return;
     (ev(c, `sortHandForDisplay(${JSON.stringify(h)})`) || []).forEach((t, i) => { if (!t.revealed) targets.push({ pid, i, t }); });
@@ -268,8 +278,9 @@ async function run() {
   if (running) return;
   running = true;
   stats = { games: 0, actions: 0, checks: 0, bad: 0, dbl: 0, dblStart: 0 };
-  cfg = { dbl: $('dbl').checked, dblStart: $('dblStart').checked };
-  const n = +$('n').value, lat = +$('lat').value, speed = () => +$('speed').value;
+  cfg = { dbl: $('dbl').checked, dblStart: $('dblStart').checked,
+    team: $('n').value === 'team', tiles: $('tiles').value, once: $('once').checked };
+  const n = cfg.team ? 4 : +$('n').value, lat = +$('lat').value, speed = () => +$('speed').value;
   server.latency = () => Math.round(lat * (0.4 + Math.random() * 1.2));
   server.reset(seedTree(n));
   $('frames').innerHTML = ''; $('log').innerHTML = '';
@@ -284,12 +295,31 @@ async function run() {
 
   while (running) {
     const r = room();
-    if (r.gameState !== 'playing') { startGame(); await sleep(200); await settle(); await sleep(speed()); continue; }
+    if (r.gameState !== 'playing') {
+      startGame(); await sleep(200); await settle(); await sleep(speed());
+      const started = room();
+      const expected = cfg.tiles === 'auto' ? (n >= 5 ? 3 : 4) : +cfg.tiles;
+      if (started.gameState !== 'playing' || Object.values(started.players).some(p =>
+          (p.hand || []).length + (p.unplacedPool || []).length !== expected)) {
+        stats.bad++; running = false;
+        $('verdict').textContent = '시작 불가 또는 분배 불일치 — 인원과 설정을 확인하세요';
+        break;
+      }
+      continue;
+    }
     if (r.isGameOver) {
       log('', '게임 종료 → 대기실로', 'ok');
       await sleep(Math.max(600, speed() * 2));
       ev(clients[0], 'forceReturnToWaitingRoom()');
       await settle(); await sleep(400);
+      if (cfg.once) {
+        running = false;
+        if (room().gameState !== 'waiting') {
+          stats.bad++;
+          $('verdict').textContent = '대기실 복귀 실패';
+        }
+        break;
+      }
       continue;
     }
     // 같은 순간에 모두 움직인다 (시작 타일 배치는 원래 동시에 한다)

@@ -577,6 +577,7 @@ body.in-game.board3d #game-head { position: fixed; right: 10px; top: 10px; z-ind
 body.in-game.board3d #game-head > * { float: none; margin: 0; }
 body.in-game.board3d #room-code-tag { background: rgba(30,18,8,.72); border: 1px solid var(--wood-mid); border-radius: 999px; padding: 1px 10px; }
 body.in-game.board3d #feed { position: fixed; left: 10px; top: 58px; width: min(320px, 46vw); margin: 0; }
+body.in-game.board3d #feed.folded { width: max-content; }
 body.in-game.board3d .b3d-sb { left: auto; right: 10px; top: 52px; }
 body.in-game.board3d #status-message, body.in-game.board3d #turn-steps { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 20; margin: 0;
   width: max-content; max-width: min(640px, calc(100vw - 24px)); }
@@ -591,6 +592,8 @@ body.in-game.board3d #btn-return-lobby { position: fixed; left: 50%; bottom: 70p
 @media (max-width: 640px) {
   body.in-game.board3d h1 { display: none; }
   body.in-game.board3d #feed { top: 52px; width: min(300px, 60vw); }
+  body.in-game.board3d .b3d-sb b { display: inline-block; max-width: 15vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+  body.in-game.board3d .fx-result { max-width: calc(100vw - 24px); white-space: normal; overflow-wrap: anywhere; }
   body.in-game.board3d #turn-steps .step:not(.now), body.in-game.board3d #turn-steps .arrow { display: none; }
   body.in-game.board3d #drawn-preview-container { bottom: 96px; }   /* 안내문이 두세 줄로 길어져도 겹치지 않게 */
   body.in-game.board3d #status-message, body.in-game.board3d #turn-steps { left: 12px; transform: none; max-width: calc(100vw - 150px); white-space: normal; }
@@ -785,6 +788,7 @@ body.in-lobby .game-container { max-width: 440px; }
   #join-sheet > :nth-child(8) { grid-area: 2 / 2; margin-top: 0; } #join-sheet > :nth-child(9) { grid-area: 3 / 2 / 6 / 3; max-height: 62dvh; }
 }
 </style>
+<link rel="stylesheet" href="guide.css">
 </head>
 <body>
 <script>try { const bg = localStorage.getItem('davinci_bg'); if (bg) document.documentElement.dataset.bg = bg; } catch (e) {}</script>
@@ -813,7 +817,7 @@ body.in-lobby .game-container { max-width: 440px; }
       </button>
       <button id="btn-open-idlogin" class="lb-big green">아이디로 로그인</button>
     </div>
-    <p class="lb-link">처음이신가요? <b id="auth-join-link" role="button" tabindex="0">회원가입</b></p>
+    <p class="lb-link"><b id="auth-join-link" role="button" tabindex="0">회원가입</b> · <button type="button" id="open-rules-auth">게임 방법</button></p>
 
     <div id="auth-dim" class="lb-dim"></div>
     <div id="auth-sheet" class="lb-sheet" role="dialog" aria-label="로그인">
@@ -906,7 +910,7 @@ body.in-lobby .game-container { max-width: 440px; }
         <button type="button" data-value="auto">자동<small>4인↓ 4장 · 5인↑ 3장</small></button>
         <button type="button" data-value="3">3장</button>
         <button type="button" data-value="4">4장</button>
-        <button type="button" data-value="5">5장</button>
+        <button type="button" data-value="5">5장<small>최대 5인</small></button>
       </div>
       <div class="lb-label">기록 보기</div>
       <div class="lb-chips" data-for="difficulty-select">
@@ -1045,45 +1049,39 @@ body.in-lobby .game-container { max-width: 440px; }
   </div>
 </div>
 
-<!-- 설명서 모달 -->
-<div id="rules-modal" class="modal-overlay hidden">
-  <div class="modal-content">
-    <h2>다빈치 코드 게임 규칙</h2>
-
-    <h3>게임 목적</h3>
-    <p style="margin: 4px 0;">상대방의 타일 숫자 정보를 추리하여 모두 공개시키고, 마지막까지 살아남는 1인(또는 팀)이 승리합니다!</p>
-
-    <h3>1. 타일 구성 및 정석 배치 규칙</h3>
-    <ul>
-      <li>타일 구성: 검은색(0~11, 조커 -) 13개, 흰색(0~11, 조커 -) 13개로 총 26개의 타일이 있습니다.</li>
-      <li>오름차순 정렬: 타일은 무조건 왼쪽이 작은 숫자, 오른쪽이 큰 숫자 순서대로 정렬해야 합니다.</li>
-      <li>[중요] 가장 중요한 규칙 (같은 숫자 정렬): 숫자가 같을 경우, <b>검은색 타일이 흰색 타일보다 무조건 왼쪽에 위치</b>해야 합니다.</li>
-      <li>조커(-) 타일 규칙: 조커는 원하는 어느 위치(맨 왼쪽, 맨 오른쪽, 사이)나 배치가 가능하지만 오름차순 순서 규칙은 유지해야 합니다.</li>
-      <li>조커(-) 타일은 흰색과 검은색 순서에 상관없이 놓을 수 있습니다.</li>
-    </ul>
-
-    <h3>2. 턴 진행 순서</h3>
-    <ul>
-      <li><b>1단계 [타일 뽑기]</b>: 내 턴이 되면 검은색 타일 또는 흰색 타일 중 하나를 직접 고르고 뽑아서 내 패 사이에 있는 <b>[ + ]</b> 버튼을 눌러 자리에 배치합니다. (단, 남은 타일이 0개인 색상은 뽑을 수 없습니다.)</li>
-      <li><b>2단계 [추리하기 (최소 1회 필수)]</b>: 내 턴일 때만 상대방의 숨겨진 타일 하나를 누르고 숫자를 맞힙니다.</li>
-      <li>정답 시: 추리한 상대 타일이 공개됩니다. 이후 계속해서 다른 타일을 추리하거나 <b>[턴 넘기기]</b>를 눌러 안전하게 턴을 종료할 수 있습니다.</li>
-      <li>오답 시: 이번 턴에 내가 뽑아온 타일이 공개되고 즉시 턴이 다음 사람에게 넘어갑니다.</li>
-    </ul>
-
-    <h3>3. 탈락 규칙 및 관전 모드</h3>
-    <ul>
-      <li>내 손에 있는 모든 타일이 공개되면 탈락하지만, 게임이 끝날 때까지 관전 모드로 흥미진진하게 관전하실 수 있습니다.</li>
-    </ul>
-
-    <h3>4. 난이도 (로그 표시 방식)</h3>
-    <ul>
-      <li>기본 모드: 새로운 사건이 발생할 때마다 화면 중앙에 알림 모달이 뜨고 닫으면 사라집니다. 진행 상황을 스스로 기억해야 합니다.</li>
-      <li>초보자 모드: 알림이 목록 형태로 화면에 계속 쌓여서, 몇 번째 타일을 누가 추리했는지 되짚어볼 수 있습니다.</li>
-    </ul>
-
-    <button id="close-rules-btn" class="close-btn">닫기</button>
+<!-- 게임 방법은 로그인 전에도, 방 안에서도 같은 안내를 쓴다. -->
+<dialog id="rules-modal" aria-labelledby="guide-title">
+  <div class="guide-shell">
+    <div class="guide-top">
+      <strong id="guide-step">게임 방법</strong>
+      <button id="guide-voice" type="button" hidden>음성 끄기</button>
+      <button id="close-rules-btn" type="button" aria-label="게임 방법 닫기">×</button>
+    </div>
+    <div class="guide-intro">
+      <div class="guide-mascot">
+        <img src="icons/joker-guide.png" width="124" height="124" alt="검은 조커 타일 대시">
+        <span class="guide-wave" aria-hidden="true"><i></i><i></i><i></i></span>
+      </div>
+      <div>
+        <h2 id="guide-title" tabindex="-1"></h2>
+        <p id="guide-line"></p>
+      </div>
+    </div>
+    <div id="guide-scene"></div>
+    <div id="guide-progress" hidden></div>
+    <div id="guide-actions"></div>
   </div>
-</div>
+</dialog>
+
+<section id="guide-stage" aria-label="대시와 함께하는 연습 대국" hidden>
+  <div id="guide-board" hidden>
+    <canvas id="guide-gl"></canvas>
+    <div id="guide-labels"></div>
+    <button type="button" id="dash-hello" title="대시에게 인사하기" aria-label="대시에게 인사하기" hidden></button>
+    <div id="guide-pointer" aria-hidden="true"></div>
+    <div id="guide-flat" hidden></div>
+  </div>
+</section>
 
 <!-- 로그 알림 모달 (기본 모드) -->
 <div id="log-modal" class="modal-overlay hidden">
@@ -1141,8 +1139,11 @@ body.in-lobby .game-container { max-width: 440px; }
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="board3d.js?v=rot1"></script>
+<script src="vendor/three.r128.min.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
+<script src="dash.js"></script>
+<script src="guide.js"></script>
+<script src="board3d.js?v=guide1"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getDatabase, ref, set, onValue, update, get, remove, push, onDisconnect, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
@@ -1269,6 +1270,7 @@ function tryResumeSession() {
   } catch (e) {}
 
   if (saved && saved.currentRoomKey && saved.myPlayerId && saved.accountId === myAccountId) {
+    window.gameGuide?.welcome(myAccountId, true);
     currentRoomKey = saved.currentRoomKey;
     rawRoomCode = saved.rawRoomCode;
     myPlayerId = saved.myPlayerId;
@@ -1288,6 +1290,7 @@ function tryResumeSession() {
     clearSession();
     document.getElementById('lobby-screen').classList.remove('hidden');
     updateAccountBar();
+    window.gameGuide?.welcome(myAccountId);
   }
 }
 
@@ -1679,6 +1682,7 @@ onAuthStateChanged(auth, (user) => {
       enterAppAsUser(user.uid, snap.val());
     });
   } else {
+    if (myAccountId) window.gameGuide?.close();
     myAccountId = null;
     myProfile = null;
     myNickname = '';
@@ -1756,7 +1760,7 @@ function renderRoomList(allRooms) {
 
     const playerCount = Object.keys(room.players || {}).length;
     const spectatorCount = Object.keys(room.spectators || {}).length;
-    const maxPlayers = gameMode === 'team' ? 4 : 6;
+    const maxPlayers = roomCapacity(room);
     const isPlaying = room.gameState === 'playing';
     const isFull = !isPlaying && playerCount >= maxPlayers;
 
@@ -1935,12 +1939,6 @@ new MutationObserver(() => { syncMenuScreen(); if (authScreenEl.classList.contai
   .observe(authScreenEl, { attributes: true, attributeFilter: ['class'] });
 syncMenuScreen();
 document.getElementById('chat-input-game').addEventListener('keypress', (e) => { if(e.key === 'Enter') sendChatMessage(); });
-
-const modal = document.getElementById('rules-modal');
-['open-rules-lobby', 'open-rules-waiting', 'open-rules-game'].forEach(id => {
-  document.getElementById(id).addEventListener('click', () => modal.classList.remove('hidden'));
-});
-document.getElementById('close-rules-btn').addEventListener('click', () => modal.classList.add('hidden'));
 
 // ---- 로비 (A: 메인 메뉴형) ----
 const createSheet = document.getElementById('create-sheet');
@@ -2131,7 +2129,7 @@ function handleJoinRoom(hostFlag, codeOverride, spectateOverride) {
       }
 
       const pKeys = Object.keys(data.players || {});
-      if (pKeys.length >= 6) return alert("[오류] 방이 가득 찼습니다 (최대 6인 플레이어)!");
+      if (pKeys.length >= roomCapacity(data)) return alert(`방이 가득 찼습니다. 이 방은 최대 ${roomCapacity(data)}명까지 참가할 수 있어요.`);
 
       isSpectator = false;
       let assignedTeam = 'A';
@@ -2171,7 +2169,7 @@ function handleSwitchTeam() {
   get(roomRef).then((snapshot) => {
     if(!snapshot.exists()) return;
     const data = snapshot.val();
-    if (data.gameMode !== 'team') return;
+    if (data.gameMode !== 'team' || data.gameState !== 'waiting' || !data.players?.[myPlayerId]) return;
     const currentTeam = data.players[myPlayerId].team;
     const newTeam = currentTeam === 'A' ? 'B' : 'A';
     set(ref(db, `rooms/${currentRoomKey}/players/${myPlayerId}/team`), newTeam);
@@ -2187,7 +2185,7 @@ function handleToggleSpectator() {
     if (isSpectator) {
       // 관전자 -> 선수로 전환
       const pKeys = Object.keys(data.players || {});
-      const maxPlayers = data.gameMode === 'team' ? 4 : 6;
+      const maxPlayers = roomCapacity(data);
       if (pKeys.length >= maxPlayers) return alert(`[오류] 방이 가득 찼습니다 (최대 ${maxPlayers}인 플레이어)!`);
 
       let assignedTeam = 'A';
@@ -2336,12 +2334,17 @@ function listenToRoom() {
     if (data.gameState === "waiting") {
       isGameOverHandled = false;
       myStatsApplied = false;
+      hasDrawnThisTurn = hasGuessedSuccessThisTurn = false;
+      pendingPlacementTile = lastDrawnTileId = null;
+      fxPrev = null;
+      document.getElementById('guess-modal').classList.add('hidden');
       resetLogTracking();
       document.getElementById('btn-return-lobby').style.display = 'none';
       document.getElementById('waiting-screen').classList.remove('hidden');
       document.getElementById('game-screen').classList.add('hidden');
       updateWaitingRoomUI(data);
     } else if (data.gameState === "playing") {
+      if (document.getElementById('game-screen').classList.contains('hidden')) window.gameGuide?.close();
       document.getElementById('waiting-screen').classList.add('hidden');
       document.getElementById('game-screen').classList.remove('hidden');
       document.getElementById('display-room-code').innerText = rawRoomCode;
@@ -2544,7 +2547,7 @@ function updateWaitingRoomUI(data) {
   isHost = (data.hostId === myPlayerId);
   const isTeamMode = data.gameMode === 'team';
 
-  document.getElementById('room-mode-info').innerText = isTeamMode ? '2:2 팀전' : '개인전 · 최대 6인';
+  document.getElementById('room-mode-info').innerText = isTeamMode ? '2:2 팀전' : `개인전 · 최대 ${roomCapacity(data)}인`;
   document.getElementById('room-tile-info').innerText = ['3', '4', '5'].includes(data.tileSetting) ? `시작 타일 ${data.tileSetting}장` : '시작 타일 자동';
 
   document.getElementById('reset-waiting-btn').innerText = isHost ? "방 폭파" : "나가기";
@@ -2574,7 +2577,7 @@ function updateWaitingRoomUI(data) {
     seatsHtml = '<div class="wr-head A">A팀</div><div class="wr-head B">B팀</div>';
     for (let r = 0; r < Math.max(2, A.length, B.length); r++) seatsHtml += seat(A[r], 'A') + seat(B[r], 'B');
   } else {
-    seatsHtml = [...playerIds, ...Array(Math.max(0, 6 - pCount)).fill(null)].map(id => seat(id)).join('');
+    seatsHtml = [...playerIds, ...Array(Math.max(0, roomCapacity(data) - pCount)).fill(null)].map(id => seat(id)).join('');
   }
   document.getElementById('waiting-player-list').innerHTML = seatsHtml;
 
@@ -2595,9 +2598,9 @@ function updateWaitingRoomUI(data) {
   startBtn.classList.toggle('hidden', !isHost);
   document.getElementById('waiting-for-host').classList.toggle('hidden', isHost);
   if (isHost) {
-    const minPlayers = isTeamMode ? 4 : 2;
-    startBtn.disabled = pCount < minPlayers;
-    startBtn.innerText = startBtn.disabled ? `${minPlayers}명부터 시작할 수 있어요 (지금 ${pCount}명)` : '게임 시작';
+    const reason = startBlockReason(data);
+    startBtn.disabled = !!reason;
+    startBtn.innerText = reason || '게임 시작';
   }
 }
 
@@ -2605,11 +2608,10 @@ function handleStartGame() {
   get(roomRef).then((snapshot) => {
     const data = snapshot.val();
     // 두 번 누르면 패를 다시 섞어 덮어써서, 각자 이미 집어 든 타일과 판이 어긋난다
-    if (!data || data.gameState === 'playing') return;
+    if (!data || data.gameState !== 'waiting' || data.hostId !== myPlayerId) return;
     const playerIds = Object.keys(data.players || {});
-    const isTeamMode = data.gameMode === 'team';
-    if (isTeamMode && playerIds.length !== 4) return alert("2:2 팀전은 정확히 4명이 필요합니다!");
-    if (!isTeamMode && playerIds.length < 2) return alert("최소 2명이 필요합니다!");
+    const reason = startBlockReason(data);
+    if (reason) return alert(reason);
 
     let blackDeck = [];
     let whiteDeck = [];
@@ -2661,6 +2663,9 @@ function handleStartGame() {
       ...data,
       gameState: "playing",
       isGameOver: false,
+      lastGuess: null,
+      winningIds: null,
+      titleFacts: null,
       blackDeck: blackDeck,
       whiteDeck: whiteDeck,
       initialDeckRemaining: blackDeck.length + whiteDeck.length,
@@ -2672,8 +2677,35 @@ function handleStartGame() {
   });
 }
 
-// 상대 패를 화면에 늘어놓는 순서. 지목할 때 넘기는 인덱스가 이 순서 기준이라
-// 3D 보드와 기존 DOM 보드가 반드시 같은 함수를 써야 한다.
+function roomCapacity(data) {
+  if (data.gameMode === 'team') return 4;
+  return data.tileSetting === '5' ? 5 : 6;
+}
+
+function startBlockReason(data) {
+  const players = Object.values(data.players || {});
+  const team = data.gameMode === 'team';
+  const min = team ? 4 : 2;
+  if (players.length < min) return `${min}명부터 시작할 수 있어요 (지금 ${players.length}명)`;
+  if (players.length > roomCapacity(data)) return `최대 ${roomCapacity(data)}명까지 가능해요. 관전으로 바꿔 주세요`;
+  if (team && ['A','B'].some(t => players.filter(p => p.team === t).length !== 2)) {
+    return '팀을 2명씩 맞춰 주세요';
+  }
+  return '';
+}
+
+function initialPlacementPending(data) {
+  return Object.values(data.players || {}).some(p =>
+    !p.left && p.unplacedPool?.length && !p.turn?.drawnId);
+}
+
+function canAct(data) {
+  const me = data?.players?.[myPlayerId];
+  return !isSpectator && !isGameOverHandled && data?.gameState === 'playing' && !data.isGameOver &&
+    me && !me.left && Object.keys(data.players)[data.turnIndex] === myPlayerId &&
+    me.hand?.some(t => !t.revealed) && !me.unplacedPool?.length && !initialPlacementPending(data);
+}
+
 // 시작 타일 수. 자동이면 5인 이상 3장, 그 아래는 4장.
 function startTileCountFor(data, playerCount) {
   if (data.tileSetting === '3') return 3;
@@ -2728,24 +2760,19 @@ function updateGameUI(data) {
 
   handleLogUpdate(data.lastLog);
 
-  if (!isSpectator && players[myPlayerId]) {
-    // 처음 받은 타일은 서버의 unplacedPool 맨 앞이 곧 손에 든 타일이다. 화면이 따로 꺼내 들면
-    // 판이 다시 깔리거나 새로고침할 때 서버와 어긋나 같은 타일이 두 번 나오거나 사라진다.
-    const myUnplaced = players[myPlayerId].unplacedPool || [];
-    const myHandNow = players[myPlayerId].hand || [];
-    if (myUnplaced.length > 0) pendingPlacementTile = myUnplaced[0];
-    else if (pendingPlacementTile && myHandNow.some(t => t.id === pendingPlacementTile.id)) pendingPlacementTile = null;
-    const myTurnState = players[myPlayerId].turn;
-    if (myTurnState && playerIds[data.turnIndex] === myPlayerId) {
-      if (myTurnState.drawnId) { hasDrawnThisTurn = true; lastDrawnTileId = myTurnState.drawnId; }
-      if (myTurnState.hit) hasGuessedSuccessThisTurn = true;
-    }
-  }
+  // 재접속과 연속 게임에서도 이전 판의 뽑기·추리 상태가 남지 않게 한다.
+  const me = !isSpectator && players[myPlayerId];
+  pendingPlacementTile = me && !me.left && !data.isGameOver ? me.unplacedPool?.[0] || null : null;
+  const turn = playerIds[data.turnIndex] === myPlayerId && me?.turn;
+  lastDrawnTileId = turn?.drawnId || null;
+  hasDrawnThisTurn = !!lastDrawnTileId;
+  hasGuessedSuccessThisTurn = !!turn?.hit;
+  const ready = canAct(data);
 
   let currentTurnPlayerId = playerIds[data.turnIndex];
   if (players[currentTurnPlayerId]) {
     const turnHand = players[currentTurnPlayerId].hand || [];
-    const isTurnPlayerDead = turnHand.length > 0 && turnHand.every(t => t.revealed);
+    const isTurnPlayerDead = players[currentTurnPlayerId].left || (turnHand.length > 0 && turnHand.every(t => t.revealed));
 
     if (isTurnPlayerDead && data.hostId === myPlayerId && !data.isGameOver) {
       let nextTurnIndex = (data.turnIndex + 1) % playerIds.length;
@@ -2788,8 +2815,6 @@ function updateGameUI(data) {
   } else if (isSpectator) {
     statusEl.innerText = "[관전 모드] 게임을 구경 중입니다.";
     statusEl.style.color = "#3498db";
-    document.getElementById('my-section-container').classList.add('hidden');
-    document.getElementById('action-buttons-container').classList.add('hidden');
     drawChoiceContainer.classList.add('hidden');
   } else if (isMyAllRevealed) {
     statusEl.innerText = "내 모든 패가 공개되어 탈락하셨습니다! 관전 모드";
@@ -2797,6 +2822,10 @@ function updateGameUI(data) {
     drawChoiceContainer.classList.add('hidden');
   } else if (pendingPlacementTile !== null) {
     statusEl.innerText = isInitialPlacing ? "[초기 패 배치] 내 패 사이 [ + ]를 눌러 처음에 받은 타일들을 원하시는 위치에 직접 배치하세요!" : "[타일 배치] 내 패 사이사이에 있는 [ + ] 버튼을 눌러 원하시는 위치에 타일을 배치하세요!";
+    statusEl.style.color = "#f1c40f";
+    drawChoiceContainer.classList.add('hidden');
+  } else if (initialPlacementPending(data)) {
+    statusEl.innerText = "다른 사람이 시작 타일을 배치하고 있어요.";
     statusEl.style.color = "#f1c40f";
     drawChoiceContainer.classList.add('hidden');
   } else if (isMyTurn) {
@@ -2814,10 +2843,6 @@ function updateGameUI(data) {
       drawChoiceContainer.classList.add('hidden');
     }
   } else {
-    hasDrawnThisTurn = false;
-    hasGuessedSuccessThisTurn = false;
-    lastDrawnTileId = null;
-    pendingPlacementTile = null;
     if (!isSpectator && players[myPlayerId] && players[myPlayerId].turn && !data.isGameOver) {
       set(ref(db, `rooms/${currentRoomKey}/players/${myPlayerId}/turn`), null);
     }
@@ -2827,15 +2852,20 @@ function updateGameUI(data) {
     drawChoiceContainer.classList.add('hidden');
   }
 
-  if (!isSpectator && !data.isGameOver) {
-    document.getElementById('draw-black-btn').disabled = !isMyTurn || isMyAllRevealed || hasDrawnThisTurn || blackLen === 0 || pendingPlacementTile !== null;
-    document.getElementById('draw-white-btn').disabled = !isMyTurn || isMyAllRevealed || hasDrawnThisTurn || whiteLen === 0 || pendingPlacementTile !== null;
-    document.getElementById('end-turn-btn').disabled = !isMyTurn || isMyAllRevealed || !hasGuessedSuccessThisTurn || pendingPlacementTile !== null;
+  document.getElementById('action-buttons-container').classList.toggle('hidden', isSpectator || data.isGameOver);
+  document.getElementById('my-section-container').classList.toggle('hidden', isSpectator);
+  document.getElementById('end-turn-btn').disabled = !ready || !hasGuessedSuccessThisTurn;
+  const canGuess = ready && (hasDrawnThisTurn || blackLen + whiteLen === 0);
+  const canDraw = ready && !hasDrawnThisTurn && blackLen + whiteLen > 0;
+  if (!isSpectator) {
+    document.getElementById('draw-black-btn').disabled = !canDraw || !blackLen;
+    document.getElementById('draw-white-btn').disabled = !canDraw || !whiteLen;
 
     const myHandEl = document.getElementById('my-hand');
     let handHtml = '';
 
-    if (pendingPlacementTile !== null) {
+    const slots = pendingPlacementTile ? legalSlotsFor(myHand, pendingPlacementTile) : [];
+    if (slots.includes(0)) {
       handHtml += `<button class="slot-insert-btn" onclick="window.insertTileAt(0)">+</button>`;
     }
 
@@ -2848,7 +2878,7 @@ function updateGameUI(data) {
         </div>
       `;
 
-      if (pendingPlacementTile !== null) {
+      if (slots.includes(idx + 1)) {
         itemHtml += `<button class="slot-insert-btn" onclick="window.insertTileAt(${idx + 1})">+</button>`;
       }
       return itemHtml;
@@ -2866,26 +2896,18 @@ function updateGameUI(data) {
     const isTeammate = (!isSpectator && isTeamMode && p.team === myTeam && pId !== myPlayerId);
     const targetHand = p.hand || [];
     const isAllRev = targetHand.length > 0 && targetHand.every(t => t.revealed);
-
-  // 1. 원본 인덱스(originalIdx) 포함 배열 생성
-    const targetHandWithIndex = targetHand.map((t, originalIdx) => ({ ...t, originalIdx }));
-
-    // 2. 조커와 일반 타일 분리
+    // 화면 위치와 저장 위치가 다를 수 있어 두 보드는 같은 정렬을 쓴다.
     const sortedHand = sortHandForDisplay(targetHand);
 
-    // 5. 최종 타일 HTML 생성
-  let tilesHTML = sortedHand.map((t, displayIdx) => {
+    const tilesHTML = sortedHand.map((t, displayIdx) => {
     if (isSpectator || t.revealed || isTeammate || data.isGameOver || isMyAllRevealed) {
       const sharedRevClass = t.revealed ? 'revealed' : '';
       const sharedBadge = t.revealed ? '<span class="revealed-badge"></span>' : (isTeammate ? '<span style="font-size:9px; position:absolute; bottom:2px; left:4px; color:#3498db;">(아군)</span>' : '');
       return `<div class="tile ${tileCls(t)} ${sharedRevClass}" style="${isTeammate && !t.revealed ? 'border:2px dashed #3498db;' : ''}">${tileVal(t)}${sharedBadge}</div>`;
     } else {
       const coverClass = t.color === 'black' ? 'cover-black' : 'cover-white';
-      const canClickGuess = isMyTurn && pendingPlacementTile === null && !isMyAllRevealed && (hasDrawnThisTurn || (blackLen === 0 && whiteLen === 0));
-
-      // t.originalIdx 대신 화면에 보이는 위치인 displayIdx 전달
-      const clickAttr = canClickGuess ? `onclick="guessOtherTile('${safeId(pId)}', ${displayIdx})"` : `onclick="alert('${!isMyTurn ? "내 턴일 때만 추리할 수 있습니다!" : "먼저 타일을 뽑거나 배치를 완료해주세요!"}')"`;
-      return `<div class="tile ${coverClass}" ${clickAttr} style="cursor: ${canClickGuess ? 'pointer' : 'not-allowed'};">?</div>`;
+      const clickAttr = canGuess ? `onclick="guessOtherTile('${safeId(pId)}', ${displayIdx})"` : '';
+      return `<div class="tile ${coverClass}" ${clickAttr} style="cursor: ${canGuess ? 'pointer' : 'not-allowed'};">?</div>`;
     }
   }).join('');
 
@@ -2907,8 +2929,7 @@ function updateGameUI(data) {
 
   renderBoard3D(data, {
     blackLen, whiteLen,
-    canGuess: isMyTurn && pendingPlacementTile === null && !isMyAllRevealed && (hasDrawnThisTurn || (blackLen === 0 && whiteLen === 0)),
-    canDraw: isMyTurn && !isMyAllRevealed && !hasDrawnThisTurn && pendingPlacementTile === null,
+    canGuess, canDraw,
   });
   renderTurnSteps(data);
   playTableFx(data);
@@ -2924,15 +2945,32 @@ function updateGameUI(data) {
  * 클릭은 기존 핸들러(guessOtherTile / insertTileAt / handleDrawTile)로 되돌려준다.
  */
 let board3dReady = false;
+let board3dUnavailable = false;
 let board3dSeats = [];   // 3D 좌석 순서 → playerId (내가 0번)
 
+function useFlatBoard() {
+  // 매번 함께 그리는 2D 보드를 바로 표시한다. 실제 방과 패는 그대로 유지한다.
+  board3dUnavailable = true;
+  board3dReady = false;
+  document.body.classList.remove('board3d');
+  document.getElementById('board3d-wrap').hidden = true;
+}
+
 function initBoard3D() {
-  if (board3dReady || typeof Board3D === 'undefined') return;
-  Board3D.mount({
-    canvas: document.getElementById('board3d-gl'),
-    app: document.getElementById('board3d-wrap'),
-    labels: document.getElementById('board3d-labels'),
-  });
+  if (board3dReady || board3dUnavailable) return;
+  if (!window.Board3D) return useFlatBoard();
+  const canvas = document.getElementById('board3d-gl');
+  try {
+    Board3D.mount({
+      canvas,
+      app: document.getElementById('board3d-wrap'),
+      labels: document.getElementById('board3d-labels'),
+    });
+  } catch (error) {
+    console.warn('3D 보드를 시작할 수 없어 2D로 전환합니다.', error);
+    return useFlatBoard();
+  }
+  canvas.addEventListener('webglcontextlost', useFlatBoard, {once:true});
   Board3D.setFit(0.88);     // 테이블을 화면에 더 꽉 채운다
   Board3D.setGlyph(0.84);   // 숫자 크기 (비교해보고 고른 값)
   Board3D.onPick(p => {
@@ -2989,7 +3027,7 @@ function renderBoard3D(data, ctx) {
   const targets = [];
   if (ctx.canGuess) {
     seatPlayers.forEach((sp, si) => {
-      if (si === 0 && !isSpectator) return;
+      if (si === 0 || sp.peek) return;
       sp.hand.forEach((t, i) => { if (!t.revealed) targets.push({ pi: si, idx: i }); });
     });
   }
@@ -3051,6 +3089,7 @@ document.getElementById('sfx-toggle').addEventListener('click', () => {
 // 보드 위에 잠깐 떴다 사라지는 것. 이름은 사용자가 정한 값이라 textContent로만 넣는다.
 function fxOverlay(el) {
   const wrap = document.getElementById('board3d-wrap');
+  wrap.querySelectorAll('.fx-result, .fx-banner').forEach(old => old.remove());
   wrap.appendChild(el);
   el.addEventListener('animationend', () => el.remove());
 }
@@ -3088,7 +3127,7 @@ function fxGuessResult(g, data) {
     big.style.opacity = sub.style.opacity = 0;
     setTimeout(() => {
       big.textContent = g.right ? '한 번 더!' : '차례 넘김';
-      sub.textContent = g.right ? (mine ? '계속 추리하거나 턴 넘기기' : `${who} 계속 추리하거나 넘김`) : `${who} 뽑은 타일 공개`;
+      sub.textContent = g.right ? (mine ? '계속 추리하거나 턴 넘기기' : `${who} 계속 추리하거나 넘김`) : `${who} 타일 한 장 공개`;
       big.style.opacity = sub.style.opacity = 1;
     }, 250);
   }, 1100);
@@ -3135,17 +3174,18 @@ function playTableFx(data) {
   if (newlyRevealed) fxLanding();
   // 틀려서 차례가 넘어가면 결과창이 먼저 보이도록 차례 알림은 조금 늦춘다
   if (cur.turn !== prev.turn) {
-    if (guessed) setTimeout(() => { if (fxPrev && fxPrev.turn === cur.turn && !fxPrev.over) fxTurnBanner(data); }, 3000);
+    if (guessed) setTimeout(() => {
+      if (fxPrev?.turn === cur.turn && fxPrev.guessAt === cur.guessAt && !fxPrev.over) fxTurnBanner(data);
+    }, 3000);
     else fxTurnBanner(data);
   }
 }
 
-// 단계 안내 바. 내 차례는 내 상태로, 남의 차례는 차례가 시작될 때와 비교해 몇 단계인지 짐작한다.
+// 단계 안내 바. 재접속해도 같은 단계를 보도록 방에 저장한 차례 정보를 쓴다.
 const TURN_STEPS = ['뽑기', '배치', '추리', '계속 / 넘기기'];
 const TURN_HINTS = ['검은 더미나 흰 더미를 눌러 한 장 뽑으세요', '뽑은 타일을 내 패 사이 + 자리에 놓아 주세요',
   '상대 타일을 눌러 숫자를 맞혀 보세요', '맞혔어요! 한 번 더 맞히거나 "턴 넘기기"를 누르세요'];
 const BASE_TITLE = document.title;
-let turnBase = null;
 function tileChip(t) {   // 안내 줄 안의 작은 타일. 뒤에 조사가 바로 붙으므로 오른쪽 여백은 좁게
   const i = document.createElement('i'); i.className = t.color === 'black' ? 'black' : 'white';
   i.textContent = t.num === -1 ? '-' : t.num; i.style.marginRight = '1px'; return i;
@@ -3164,12 +3204,14 @@ function renderTurnSteps(data) {
   const placingStart = pool.length > 0 && !(me.turn && pool[0].id === me.turn.drawnId);   // 뽑은 타일 배치는 시작 배치가 아니다
   // 관전·탈락·게임 끝은 기존 안내문이 더 많은 걸 알려준다
   const playing = data.gameState === 'playing' && !data.isGameOver;
-  const show = playing && !!p && !!me && !myDead && !placingStart;
+  if (data.isGameOver) window.gameGuide?.endRound();
+  const show = playing && !!p && !!me && !myDead && !initialPlacementPending(data);
   // 시작 타일 배치도 안내 한 줄로. 긴 안내문과 미리보기 상자가 가로 화면에서 내 패를 가렸다
   const placing = playing && placingStart && !!pendingPlacementTile;
   bar.classList.toggle('hidden', !show && !placing);
   status.classList.toggle('hidden', show || placing);
   const myTurn = show && pid === myPlayerId;
+  if (!myTurn && !placing) window.gameGuide?.quiet();
   document.body.classList.toggle('my-turn', myTurn);
   document.body.classList.toggle('hint-on', myTurn || placing);
   bar.classList.toggle('mine', myTurn || placing);
@@ -3178,30 +3220,22 @@ function renderTurnSteps(data) {
     bar.textContent = '';
     const h = document.createElement('div'); h.className = 'hint';
     h.append(tileChip(pendingPlacementTile), `${objJosa(pendingPlacementTile)} 내 패 사이 + 자리에 놓아 주세요`);
+    window.gameGuide?.coach(h, 11);
     bar.appendChild(h);
     return;
   }
   if (!show) return;
 
   const deck = (data.blackDeck || []).length + (data.whiteDeck || []).length;
-  const guessAt = data.lastGuess ? data.lastGuess.at : null;
-  if (!turnBase || turnBase.turn !== data.turnIndex) turnBase = { turn: data.turnIndex, deck, len: (p.hand || []).length, guessAt };
   const mine = pid === myPlayerId;
-  let now;
-  if (mine) {
-    now = pendingPlacementTile ? 1 : (!hasDrawnThisTurn && deck > 0) ? 0 : hasGuessedSuccessThisTurn ? 3 : 2;
-  } else {
-    const g = data.lastGuess;
-    const hit = g && g.at !== turnBase.guessAt && g.by === pid && g.right;
-    const placed = (p.hand || []).length > turnBase.len;
-    now = hit ? 3 : (placed || turnBase.deck === 0) ? 2 : deck < turnBase.deck ? 1 : 0;
-  }
+  const now = p.unplacedPool?.length ? 1 : p.turn?.hit ? 3 : p.turn?.drawnId || deck === 0 ? 2 : 0;
   bar.textContent = '';
   if (mine) {
     const h = document.createElement('div'); h.className = 'hint'; h.textContent = TURN_HINTS[now];
     if (now === 1 && pendingPlacementTile) {
       h.textContent = '뽑은'; h.append(tileChip(pendingPlacementTile), `${objJosa(pendingPlacementTile)} 내 패 사이 + 자리에 놓아 주세요`);
     }
+    window.gameGuide?.coach(h, 12 + now);
     bar.appendChild(h);
   }
   const who = document.createElement('span');
@@ -3218,14 +3252,18 @@ function renderTurnSteps(data) {
 }
 
 window.insertTileAt = function(insertIdx) {
-  if (isSpectator || pendingPlacementTile === null) return;
-
+  if (isSpectator || pendingPlacementTile === null || placingTile) return;
+  // 로컬 반영 직후 같은 자리를 연타하면 새로 나온 다음 타일까지 놓이던 문제.
+  const now = performance.now();
+  if (lastSlot === insertIdx && now - lastSlotAt < 200) return;
   const tile = pendingPlacementTile;
+  placingTile = true;
 
   get(roomRef).then((snapshot) => {
     const data = snapshot.val();
-    if (!data) return;
-    let myData = data.players[myPlayerId] || {};
+    const myData = data?.players?.[myPlayerId];
+    if (data?.gameState !== 'playing' || data.isGameOver || myData?.left ||
+        myData?.unplacedPool?.[0]?.id !== tile.id) return;
     let myHand = [...(myData.hand || [])];
     if (myHand.some(t => t.id === tile.id)) return;   // 연타로 두 번 들어온 것. 이미 놓였다
 
@@ -3250,50 +3288,41 @@ window.insertTileAt = function(insertIdx) {
 
     myHand.splice(insertIdx, 0, tile);
     const unplacedPool = (myData.unplacedPool || []).filter(t => t.id !== tile.id);
-    pendingPlacementTile = unplacedPool[0] || null;
+    lastSlot = insertIdx;
+    lastSlotAt = now;
 
     let updates = {};
     updates[`rooms/${currentRoomKey}/players/${myPlayerId}/hand`] = myHand;
     updates[`rooms/${currentRoomKey}/players/${myPlayerId}/unplacedPool`] = unplacedPool;
     const wasDrawn = !!(myData.turn && myData.turn.drawnId === tile.id);
     updates[`rooms/${currentRoomKey}/lastLog`] = wasDrawn ? `${myNickname} 님이 뽑은 타일을 배치했습니다.`
-      : pendingPlacementTile === null
+      : unplacedPool.length === 0
       ? `${myNickname} 님이 모든 초기 타일 배치를 완료하고 게임에 참여했습니다!`
       : `${myNickname} 님이 타일 배치 완료! 다음 타일을 배치하세요.`;
 
-    update(ref(db), updates);
-  });
-}
+    return update(ref(db), updates);
+  }).catch(() => alert("배치하지 못했어요. 다시 시도해 주세요."))
+    .finally(() => { placingTile = false; });
+};
+let placingTile = false, lastSlot = -1, lastSlotAt = -Infinity;
 
 function handleDrawTile(colorType) {
-  if (isSpectator || isGameOverHandled || hasDrawnThisTurn) return;
-
-  // 배치와 같은 이유로, 덱을 두 번 누르면 두 장이 뽑힐 수 있다. 먼저 잠그고 실패하면 푼다.
-  hasDrawnThisTurn = true;
-  const unlock = () => { hasDrawnThisTurn = false; };
+  if (isSpectator || isGameOverHandled || hasDrawnThisTurn || drawingTile) return;
+  drawingTile = true;
 
   get(roomRef).then((snapshot) => {
     const data = snapshot.val();
-    if (!data || data.isGameOver) return unlock();
-
-    const myHand = data.players[myPlayerId]?.hand || [];
-    if (myHand.length > 0 && myHand.every(t => t.revealed)) {
-      unlock();
-      return alert("모든 패가 공개되어 탈락한 상태입니다!");
-    }
+    if (!canAct(data) || data.players[myPlayerId].turn?.drawnId) return;
 
     let blackDeck = [...(data.blackDeck || [])];
     let whiteDeck = [...(data.whiteDeck || [])];
 
     let targetDeck = colorType === 'black' ? blackDeck : whiteDeck;
     if (targetDeck.length === 0) {
-      unlock();
       return alert(`선택하신 [${colorType === 'black' ? '검은색' : '흰색'}] 덱에 남은 타일이 없습니다!`);
     }
 
     let drawn = targetDeck.pop();
-    lastDrawnTileId = drawn.id;
-    pendingPlacementTile = drawn;
 
     let updates = {};
     updates[`rooms/${currentRoomKey}/blackDeck`] = blackDeck;
@@ -3305,16 +3334,28 @@ function handleDrawTile(colorType) {
       updates[`rooms/${currentRoomKey}/players/${myPlayerId}/${colorType === 'black' ? 'drewBlackJoker' : 'drewWhiteJoker'}`] = true;
     }
     updates[`rooms/${currentRoomKey}/lastLog`] = `${myNickname} 님이 [${colorType === 'black' ? '검은색' : '흰색'}] 타일을 뽑았습니다. 패 사이의 [ + ] 버튼을 눌러 배치하세요.`;
-    update(ref(db), updates);
-  });
+    return update(ref(db), updates);
+  }).catch(() => alert("뽑지 못했어요. 다시 시도해 주세요."))
+    .finally(() => { drawingTile = false; });
+}
+let drawingTile = false;
+
+function guessTarget(data, pid, idx) {
+  if (!canAct(data) || pid === myPlayerId) return;
+  const me = data.players[myPlayerId], opponent = data.players[pid];
+  if (!opponent || opponent.left || (data.gameMode === 'team' && opponent.team === me.team)) return;
+  if (!me.turn?.drawnId && (data.blackDeck?.length || data.whiteDeck?.length)) return;
+  const tile = sortHandForDisplay(opponent.hand)[idx];
+  return tile && !tile.revealed ? tile : null;
 }
 
 window.guessOtherTile = function(targetPlayerId, tileIdx) {
   get(roomRef).then((snapshot) => {
     const data = snapshot.val();
-    if (!data) return;
+    const target = guessTarget(data, targetPlayerId, tileIdx);
+    if (!target) return;
     const targetName = data.players[targetPlayerId]?.name || "상대방";
-    const color = data.players[targetPlayerId]?.hand?.[tileIdx]?.color === 'black' ? '검은색' : '흰색';
+    const color = target.color === 'black' ? '검은색' : '흰색';
 
     currentGuessTarget = { pid: targetPlayerId, idx: tileIdx };
     document.getElementById('guess-modal-subtitle').textContent = `${targetName} 님의 ${tileIdx + 1}번째 ${color} 타일은 무엇일까요?`;
@@ -3326,11 +3367,10 @@ window.guessOtherTile = function(targetPlayerId, tileIdx) {
 function executeGuess(targetPlayerId, tileIdx, guessedNum) {
   get(roomRef).then((snapshot) => {
     const data = snapshot.val();
-    if (!data || data.isGameOver) return;
-    const playerIds = Object.keys(data.players || {});
-
-    const targetHand = data.players[targetPlayerId]?.hand || [];
-    const actualNum = targetHand[tileIdx]?.num;
+    const target = guessTarget(data, targetPlayerId, tileIdx);
+    if (!target) return;
+    const playerIds = Object.keys(data.players);
+    const actualNum = target.num;
     const targetName = data.players[targetPlayerId]?.name || "상대방";
     const displayGuessed = guessedNum === -1 ? '-' : guessedNum;
     const targetTilePositionNum = tileIdx + 1; // 몇 번째 타일인지 표시
@@ -3344,13 +3384,13 @@ function executeGuess(targetPlayerId, tileIdx, guessedNum) {
       const newBestStreak = Math.max(myGuessData.bestCorrectStreak || 0, newCorrectStreak);
 
       let updates = {};
-      updates[`players/${targetPlayerId}/hand/${tileIdx}/revealed`] = true;
+      updates[`players/${targetPlayerId}/hand/${target.originalIdx}/revealed`] = true;
       updates[`players/${myPlayerId}/correctStreak`] = newCorrectStreak;
       updates[`players/${myPlayerId}/bestCorrectStreak`] = newBestStreak;
       updates[`players/${myPlayerId}/correctGuessCount`] = (myGuessData.correctGuessCount || 0) + 1;
       updates[`players/${myPlayerId}/turn/hit`] = true;
       updates[`lastLog`] = logMsg;
-      updates[`lastGuess`] = { by: myPlayerId, target: targetPlayerId, idx: tileIdx, num: guessedNum, color: targetHand[tileIdx]?.color || 'white', right: true, at: Date.now() };
+      updates.lastGuess = { by: myPlayerId, target: targetPlayerId, idx: tileIdx, num: guessedNum, color: target.color, right: true, at: Date.now() };
 
       update(roomRef, updates).then(() => {
         get(roomRef).then(snap => {
@@ -3363,8 +3403,10 @@ function executeGuess(targetPlayerId, tileIdx, guessedNum) {
       const drawnId = (data.players[myPlayerId]?.turn || {}).drawnId || lastDrawnTileId;
       if (drawnId) {
         myHand = myHand.map(t => t.id === drawnId ? { ...t, revealed: true } : t);
-      } else if (myHand.length > 0) {
-        myHand[myHand.length - 1].revealed = true;
+      } else {
+        // 더미가 비었을 때도 오답마다 숨은 타일이 하나씩 줄어야 한다.
+        const hidden = [...myHand].reverse().find(t => !t.revealed);
+        if (hidden) hidden.revealed = true;
       }
 
       let nextTurnIndex = (data.turnIndex + 1) % playerIds.length;
@@ -3384,7 +3426,7 @@ function executeGuess(targetPlayerId, tileIdx, guessedNum) {
       updates[`rooms/${currentRoomKey}/players/${myPlayerId}/wrongGuessCount`] = (myGuessData.wrongGuessCount || 0) + 1;
       updates[`rooms/${currentRoomKey}/turnIndex`] = nextTurnIndex;
       updates[`rooms/${currentRoomKey}/lastLog`] = logMsg;
-      updates[`rooms/${currentRoomKey}/lastGuess`] = { by: myPlayerId, target: targetPlayerId, idx: tileIdx, num: guessedNum, color: targetHand[tileIdx]?.color || 'white', right: false, at: Date.now() };
+      updates[`rooms/${currentRoomKey}/lastGuess`] = { by: myPlayerId, target: targetPlayerId, idx: tileIdx, num: guessedNum, color: target.color, right: false, at: Date.now() };
       update(ref(db), updates);
     }
   });
@@ -3394,7 +3436,7 @@ function handlePassTurn() {
   if (isSpectator || isGameOverHandled) return;
   get(roomRef).then((snapshot) => {
     const data = snapshot.val();
-    if (!data || data.isGameOver) return;
+    if (!canAct(data) || !data.players[myPlayerId].turn?.hit) return;
     const playerIds = Object.keys(data.players || {});
     let nextTurnIndex = (data.turnIndex + 1) % playerIds.length;
     hasDrawnThisTurn = false;
@@ -3574,7 +3616,7 @@ function revealAllHandsAndTriggerGameOver(msg, data, playerIds, players, winning
   let updatedPlayers = { ...players };
   playerIds.forEach(pId => {
     if (updatedPlayers[pId].hand) {
-      updatedPlayers[pId].hand = updatedPlayers[pId].hand.map(t => ({ ...t, revealed: true }));
+      updatedPlayers[pId] = { ...players[pId], hand: players[pId].hand.map(t => ({ ...t, revealed: true })) };
     }
   });
 

@@ -18,12 +18,13 @@
  *   canDraw: bool
  * }
  */
-window.Board3D = (() => {
+function createBoard3D(prefix = '') {
   const V3 = THREE.Vector3;
   const TW = 1.12, TH = 1.58, TD = 0.3;     // 타일 크기
 
   let canvas, appEl, labelsEl, renderer, scene, camera, world, tileGroup, tileGeo, clock;
   let S = null, pickCb = null, zoom = 1, hover = null, pickables = [], raf = 0;
+  let guide = null;
   let fit = 1;     // 테이블을 화면에 얼마나 꽉 채울지 (작을수록 크게 보인다)
   let glyph = 1;   // 타일 숫자 크기 배수
   const cam = { az: 0, pol: 0.92, rad: 20, tgt: new V3(0, 0, 0.4) };
@@ -155,13 +156,13 @@ window.Board3D = (() => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1, 1.45), mat);
       m.castShadow = m.receiveShadow = true; m.position.set(k === 0 ? -1.25 : 1.25, 0.2, 0);
       world.add(m); deckMeshes[c] = m;
-      const lab = document.createElement('div'); lab.className = 'b3d-dl'; lab.id = 'b3d-dl-' + c; labelsEl.appendChild(lab);
+      const lab = document.createElement('div'); lab.className = 'b3d-dl'; lab.id = prefix + 'b3d-dl-' + c; labelsEl.appendChild(lab);
     });
     for (let i = 0; i < n; i++) {
-      const d = document.createElement('div'); d.className = 'b3d-pl'; d.id = 'b3d-pl-' + i; labelsEl.appendChild(d);
+      const d = document.createElement('div'); d.className = 'b3d-pl'; d.id = prefix + 'b3d-pl-' + i; labelsEl.appendChild(d);
     }
     // 남은 타일 수는 이름표에 붙이면 커져서 타일을 가린다. 구석 현황판에 모아 둔다.
-    const sb = document.createElement('div'); sb.className = 'b3d-sb'; sb.id = 'b3d-sb'; labelsEl.appendChild(sb);
+    const sb = document.createElement('div'); sb.className = 'b3d-sb'; sb.id = prefix + 'b3d-sb'; labelsEl.appendChild(sb);
     fitCamera();
   }
 
@@ -299,7 +300,7 @@ window.Board3D = (() => {
       const cnt = (s.decks && s.decks[c]) || 0, m = deckMeshes[c]; if (!m) return;
       const h = Math.max(0.02, cnt * 0.075);
       m.scale.y = h; m.position.y = h / 2; m.visible = cnt > 0;
-      const el = document.getElementById('b3d-dl-' + c);
+      const el = document.getElementById(prefix + 'b3d-dl-' + c);
       if (el) el.textContent = (c === 'black' ? '검은 ' : '흰 ') + cnt;
       const can = !!s.canDraw && cnt > 0;
       m.material.emissive.setHex(can ? 0x8a6a10 : 0x000000);
@@ -320,7 +321,7 @@ window.Board3D = (() => {
   function renderLabels() {
     if (!S) return;
     S.players.forEach((p, pi) => {
-      const el = document.getElementById('b3d-pl-' + pi); if (!el) return;
+      const el = document.getElementById(prefix + 'b3d-pl-' + pi); if (!el) return;
       const dead = isDead(p), turn = !S.over && S.turn === pi;
       el.className = 'b3d-pl' + (turn ? ' turn' : '') + (dead ? ' dead' : '');
       el.style.background = labelMode === 'chip' ? SEAT_COLORS[pi % 6] : '';
@@ -329,7 +330,7 @@ window.Board3D = (() => {
       el.innerHTML = `<span>${esc(p.name || '?')}</span>${team}`
         + (dead ? '<span class="b3d-tag">탈락</span>' : '');
     });
-    const sb = document.getElementById('b3d-sb');
+    const sb = document.getElementById(prefix + 'b3d-sb');
     if (sb) sb.innerHTML = S.players.map((p, pi) => {
       const dead = isDead(p), turn = !S.over && S.turn === pi;
       const dot = labelMode === 'top' ? '' : `<i class="b3d-dot" style="background:${SEAT_COLORS[pi % 6]}"></i>`;
@@ -341,7 +342,7 @@ window.Board3D = (() => {
   function updateLabels() {
     if (!S || builtN !== S.n) return;
     S.players.forEach((p, pi) => {
-      const el = document.getElementById('b3d-pl-' + pi); if (!el) return;
+      const el = document.getElementById(prefix + 'b3d-pl-' + pi); if (!el) return;
       const st = seats[pi];
       // 내 이름표는 패 위가 아니라 패 앞(화면 아래)에 둔다. 위에 두면 내 타일 숫자를 가린다.
       let a;
@@ -357,13 +358,14 @@ window.Board3D = (() => {
     ['black', 'white'].forEach(c => {
       const m = deckMeshes[c]; if (!m) return;
       const q = project(labelMode === 'top' ? new V3(m.position.x, m.position.y + m.scale.y / 2 + 0.55, 0.9) : new V3(m.position.x, 0.02, 1.25));
-      const el = document.getElementById('b3d-dl-' + c);
+      const el = document.getElementById(prefix + 'b3d-dl-' + c);
       if (el) { el.style.left = q.x + 'px'; el.style.top = q.y + 'px'; }
     });
   }
 
   /* ---------- 프레임 ---------- */
   function frame() {
+    if (appEl.hidden || canvas.hidden || !appEl.clientWidth) { raf = 0; return; }
     const dt = Math.min(clock.getDelta(), 0.05), k = 1 - Math.exp(-dt * 9);
     tileMeshes.forEach(m => {
       const u = m.userData;
@@ -375,6 +377,7 @@ window.Board3D = (() => {
       u.tilt += (u.tiltT - u.tilt) * k; m.rotation.x = u.tilt;
     });
     placeCamera(); updateLabels();
+    if (guide) guide.animate(dt, project);
     renderer.render(scene, camera);
     raf = requestAnimationFrame(frame);
   }
@@ -446,7 +449,16 @@ window.Board3D = (() => {
       clock = new THREE.Clock();
       bindInput(); resize(); frame();
     },
-    update(state) { S = state; resize(); sync3D(); },
+    update(state) { S = state; resize(); sync3D(); if (!raf) frame(); },
+    setGuide(actor) {
+      if (guide) scene.remove(guide.root);
+      guide = actor;
+      if (guide) scene.add(guide.root);
+    },
+    locate(id) {
+      const m = id === 'deck' ? deckMeshes.black : id === 'slot' ? slotSprites[0] : tileMeshes.get(id);
+      return m ? project(m.position) : null;
+    },
     onPick(fn) { pickCb = fn; },
     resetCam() { cam.az = 0; cam.pol = 0.92; zoom = 1; fitCamera(); },
     setFit(f) { fit = f; fitCamera(); },
@@ -459,4 +471,5 @@ window.Board3D = (() => {
       sync3D();
     },
   };
-})();
+}
+if (window.THREE) window.Board3D = createBoard3D();

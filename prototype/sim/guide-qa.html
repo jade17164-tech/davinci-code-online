@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>대시 안내 회귀 검사</title>
+<style>
+body { background:#151e19; color:#fff7df; font:16px/1.6 system-ui; padding:16px }
+iframe { width:390px; height:780px; border:0; float:right }
+button { padding:10px 16px; font:inherit }
+pre { white-space:pre-wrap }
+</style>
+<iframe title="가상 계정의 게임 화면"></iframe>
+<button id="run">안내 검사 시작</button>
+<pre id="result" role="status">가상 로그인과 가상 방만 사용합니다.</pre>
+<script src="server.js"></script>
+<script>
+const frame = document.querySelector('iframe');
+const result = document.getElementById('result');
+const button = document.getElementById('run');
+const find = selector => frame.contentDocument.querySelector(selector);
+let count, errors;
+function check(value, desc) {
+  if (!value) throw new Error(desc);
+  result.textContent += '통과 ' + (++count) + '  ' + desc + '\n';
+}
+async function until(test, desc) {
+  const deadline = Date.now() + 9000;
+  while (!test()) {
+    if (Date.now() > deadline) throw new Error(desc);
+    await new Promise(r => setTimeout(r,50));
+  }
+}
+async function openGame(html, delayed, flat) {
+  window.__server.reset({users:{guideQA:{nickname:'대시',username:'qa',wins:0,totalGames:0}}});
+  const head = '<head><base href="' + new URL('../../',location.href).href + '">' +
+    '<script>window.__cfg={uid:"guideQA",name:"대시"};' +
+    'window.addEventListener("error", e=>parent.recordError(e.message));' +
+    'window.addEventListener("unhandledrejection", e=>parent.recordError(String(e.reason)));' +
+    'Object.defineProperty(window,"localStorage",{value:parent.testStore});' +
+    'Object.defineProperty(window,"sessionStorage",{value:{getItem:()=>null,removeItem(){},setItem(){}}});' +
+    (delayed ? 'window.__cfg.loginReady=new Promise(r=>window.finishLogin=r);' : '') +
+    (flat ? 'const get=HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(t,...args){return t.includes("webgl")?null:get.call(this,t,...args)};' : '') +
+    '<\/script>';
+  const loaded = new Promise(resolve=>frame.onload=resolve);
+  frame.srcdoc = html.replace('<head>',head);
+  await loaded;
+  await until(()=>frame.contentWindow.gameGuide,'안내 로드 실패');
+}
+window.recordError = message => errors.push(message);
+button.onclick = async () => {
+  button.disabled = true;
+  count = 0;
+  errors = [];
+  result.textContent = '';
+  result.dataset.state = 'running';
+  const saved = new Map();
+  window.testStore = {getItem:k=>saved.get(k) ?? null, setItem:(k,v)=>saved.set(k,String(v)), removeItem:k=>saved.delete(k)};
+  try {
+    let html = await (await fetch('../../index.html',{cache:'no-store'})).text();
+    for (const name of ['app','auth','database']) {
+      html = html.replaceAll('https://www.gstatic.com/firebasejs/10.8.0/firebase-'+name+'.js',
+        './prototype/sim/fake-'+(name==='database'?'db':name)+'.js');
+    }
+    if (/gstatic\.com\/firebasejs|from\s+["']https?:/.test(html)) throw new Error('외부 모듈이 있어 중단합니다.');
+    await openGame(html,true,false);
+    find('#open-rules-auth').click();
+    find('#guide-actions .primary').click();
+    frame.contentWindow.finishLogin();
+    await until(()=>!find('#lobby-screen').classList.contains('hidden'),'로그인 지연');
+    check(!find('#rules-modal').open && !find('#guide-stage').hidden && find('#guide-actions').children.length===3,
+      '연습 중 로그인 완료 시 빈 창이 뜨지 않음');
+    const gl = find('#guide-gl');
+    if (!gl.hidden) {
+      const ctx=gl.getContext('webgl2') || gl.getContext('webgl');
+      const ext=ctx?.getExtension('WEBGL_lose_context');
+      if (ext) {
+        ext.loseContext();
+        await until(()=>!find('#guide-flat').hidden,'3D 중단 후 전환 실패');
+        check(gl.hidden && find('#dash-hello').hidden,'3D 중단 시 2D 전환');
+      }
+    }
+    find('#guide-actions .primary').click();
+    check(find('#guide-stage').classList.contains('paused'),'일시정지');
+    find('#guide-actions .primary').click();
+    check(!find('#guide-stage').classList.contains('paused'),'계속 보기');
+    find('#close-rules-btn').click();
+    check(!find('.game-container').inert && find('#guide-stage').hidden,'닫으면 로비 조작 가능');
+    saved.clear();
+    await openGame(html,false,true);
+    await until(()=>find('#rules-modal').open,'첫 방문 질문 누락');
+    find('#guide-actions .primary').click();
+    for (let i=0;i<4;i++) find('#guide-actions button:last-child').click();
+    check(!find('#guide-flat').hidden && find('#guide-flat .mark')?.textContent==='+','3D 미지원 시 배치 위치 표시');
+    for (let i=0;i<6;i++) find('#guide-actions button:last-child').click();
+    check(find('#guide-stage').classList.contains('complete'),'연속 입력으로 10장면 완료');
+    find('#guide-actions button').click();
+    check(find('#guide-step').textContent.includes('1 / 10'),'처음부터 다시 보기');
+    find('#close-rules-btn').click();
+    saved.clear();
+    await openGame(html,false,false);
+    await until(()=>find('#rules-modal').open,'경험자 선택지 누락');
+    find('#guide-actions button:last-child').click();
+    check(!find('#rules-modal').open && find('#guide-stage').hidden,'경험자는 안내 건너뛰기');
+    await openGame(html,false,false);
+    await until(()=>!find('#lobby-screen').classList.contains('hidden'),'재방문 로비 누락');
+    check(!find('#rules-modal').open,'이미 답한 계정에 다시 묻지 않음');
+    check(!errors.length,'스크립트 오류 없음 ' + errors.join(', '));
+    result.dataset.state='pass';
+  } catch(e) {
+    result.dataset.state='fail';
+    result.textContent += '실패 ' + e.message + '\n' + errors.join('\n');
+  } finally { button.disabled=false; }
+};
+</script>
+</html>
