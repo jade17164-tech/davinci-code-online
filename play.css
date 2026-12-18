@@ -152,3 +152,17 @@
   #room-code-tag:before { content:none }
   #room-code-tag b { letter-spacing:1px }
 }
+/* 서버가 연결을 확인하기 전에는 이전 차례에 입력한 조작을 보내지 않는다. */
+#connection-wait, #connection-status {
+  background:#073932; color:#fff5d8; border:1px solid #edc78366; text-align:center;
+  font:600 15px/1.5 system-ui,sans-serif; box-shadow:0 10px 30px #0005; word-break:keep-all;
+}
+#connection-wait { padding:22px 24px; border-radius:22px; width:min(330px,90vw) }
+#connection-wait strong { font-size:19px; color:#ffdd93 }
+#connection-wait p { margin:6px 0 0; color:#d2eae0; font-size:14px }
+#connection-wait::backdrop { background:#001c1b99 }
+#connection-status {
+  position:fixed; z-index:40; left:50%; transform:translateX(-50%); pointer-events:none;
+  border-radius:18px; top:max(20vh,env(safe-area-inset-top)); padding:6px 14px; margin:0;
+  max-width:92vw; width:max-content; font-size:13px; overflow-wrap:anywhere;
+}
