@@ -77,11 +77,12 @@ html:has(#rules-modal[open],#guide-stage:not([hidden])) { overflow:hidden }
   grid-row:1; padding:0 20px; margin:0; background:#1c1009; border-bottom:1px solid #765533;
 }
 #guide-board {
-  position:relative; overflow:hidden; grid-row:2; pointer-events:none;
+  position:relative; overflow:hidden; grid-row:2;
   background:radial-gradient(ellipse,#0c563b,#082a20 65%,#130f08);
 }
 #guide-gl, #guide-labels { position:absolute; inset:0; width:100%; height:100% }
-#guide-stage:not(.paused) #guide-board.choosing #guide-gl { pointer-events:auto; touch-action:none }
+#guide-labels, #guide-pointer, #guide-gl { pointer-events:none }
+#guide-board.choosing #guide-gl { pointer-events:auto; touch-action:none }
 #guide-stage #guide-scene {
   position:absolute; top:60px; left:50%; transform:translateX(-50%); color:#ffebac; white-space:nowrap;
   background:#160f09db; border:1px solid #c39446; border-radius:24px; font-size:15px; padding:6px 16px;
@@ -120,19 +121,38 @@ html:has(#rules-modal[open],#guide-stage:not([hidden])) { overflow:hidden }
 }
 @keyframes guide-glow { to { box-shadow:0 0 2px #ffbf24 } }
 .complete #guide-pointer, #guide-board:has(#guide-flat:not([hidden])) #guide-pointer { display:none }
-#guide-stage.paused * { animation-play-state:paused }
+#guide-stage.guessing .guide-intro { display:none }
+#guide-guess:not([hidden]) {
+  grid-row:3; width:min(96%,640px); margin:0 auto; padding:6px 0 10px;
+  display:flex; flex-direction:column; justify-content:center; gap:7px;
+}
+#guide-guess p { margin:0; text-align:center; font-size:14px; color:#ffe398 }
+#guide-guess > div { display:grid; grid-template-columns:repeat(7,1fr); gap:5px }
+#guide-stage #guide-guess button {
+  padding:0; min-width:0; min-height:42px; border-radius:9px; background:#4a301b;
+  border:1px solid #bf9056; font:700 20px Georgia,serif;
+}
+#guide-stage #guide-guess button:last-child { grid-column:span 2; font:700 14px system-ui,sans-serif }
+#guide-stage button:disabled { opacity:.48; cursor:default }
+#guide-stage #guide-guess button:disabled { text-decoration:line-through }
+#guide-stage.nudge #guide-line, #guide-stage.nudge #guide-guess p { color:#ffdd78 }
+#guide-stage.nudge:not(.guessing) :is(#guide-pointer, #guide-actions .primary, #guide-flat button),
+#guide-stage.nudge #guide-guess > div {
+  outline:3px solid #fff1a4; outline-offset:2px; border-radius:10px;
+  box-shadow:0 0 18px #ffca3b;
+}
+#guide-stage.nudge #guide-pointer { animation:none }
 #guide-flat:not([hidden]) {
   position:absolute; inset:10% 0 0; display:flex; flex-direction:column; align-items:center; justify-content:space-evenly;
 }
 #guide-flat > div { display:flex; align-items:center; gap:4px }
-#guide-flat span, #guide-stage #guide-flat button[data-slot] {
+#guide-flat span, #guide-stage #guide-flat button:is([data-slot],[data-target]) {
   display:inline-grid; place-items:center; font:bold clamp(18px,4.7vh,28px) Georgia;
   width:min(12vw,12vh,60px); min-width:0; min-height:0; padding:0; aspect-ratio:.76;
   border-radius:6px; background:#fff6e4; color:#171410; margin:0; box-shadow:0 4px #b69f78;
 }
 #guide-stage #guide-flat button[data-slot] { color:#ffdc60; border:2px solid; background:#483a1f; box-shadow:none }
-#guide-stage:not(.paused,.complete) #guide-flat button { pointer-events:auto }
-#guide-flat .black { background:#151518; color:#fff; box-shadow:0 4px #000 }
+#guide-flat .black, #guide-stage #guide-flat button.black[data-target] { background:#151518; color:#fff; box-shadow:0 4px #000 }
 #guide-flat .revealed { transform:rotateX(46deg); transform-origin:bottom }
 #guide-flat .mark { outline:3px solid #ffdc60 }
 #turn-steps .dash-coach {
@@ -150,6 +170,10 @@ html:has(#rules-modal[open],#guide-stage:not([hidden])) { overflow:hidden }
     grid-template-rows:auto 1fr auto auto auto; padding:0;
   }
   #guide-board { grid-row:1/-1; grid-column:1 }
+  #guide-guess:not([hidden]) { grid-row:2; grid-column:2; padding:4px; gap:5px }
+  #guide-guess > div { gap:3px }
+  #guide-stage #guide-guess button { min-height:36px; font-size:17px }
+  #guide-guess p { font-size:13px; line-height:1.35 }
   #guide-stage .guide-top { grid-column:2; padding:0 12px }
   #guide-stage .guide-intro { grid-row:2; grid-column:2; flex-direction:column; justify-content:center; align-items:start; gap:9px }
   #guide-stage #guide-scene { position:static; grid-column:2; grid-row:3; transform:none; margin:6px auto; padding:6px; font-size:13px; white-space:normal; width:92% }
