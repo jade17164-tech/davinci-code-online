@@ -201,6 +201,14 @@ button.onclick = async () => {
     await openGame(html,false,false);
     await until(()=>!find('#lobby-screen').classList.contains('hidden'),'재방문 로비 누락');
     check(!find('#rules-modal').open,'이미 답한 계정에 다시 묻지 않음');
+    find('#btn-open-settings').click();
+    find('#bg-swatches [data-bg="noir"]').click();
+    find('#settings-sheet .dismiss-sheet').click();
+    find('#btn-logout').click();
+    check(find('#confirm-modal').open && frame.contentDocument.activeElement === find('#confirm-cancel-btn')
+      && find('#confirm-ok-btn').textContent === '로그아웃','로그아웃 창은 취소에 초점을 두고 동작을 명시');
+    find('#confirm-cancel-btn').click();
+    check(!find('#confirm-modal').open && !find('#lobby-screen').classList.contains('hidden'),'로그아웃 취소 시 로비 유지');
     await openGame(html,false,true,true);
     const guest = find('#btn-guest-login');
     guest.hidden = false; // 가상 인증에서만 게스트 기능을 켠다.
@@ -208,6 +216,9 @@ button.onclick = async () => {
     guest.click();
     await until(()=>find('#rules-modal').open,'게스트 첫 방문 안내 누락');
     find('#guide-actions button:last-child').click();
+    const background = frame.contentWindow.getComputedStyle(find('#lobby-screen')).backgroundImage;
+    check(frame.contentDocument.documentElement.dataset.bg === 'noir'
+      && background.includes('radial-gradient') && !background.includes('url('),'재방문 시 흑단 배경 위에 잡음 이미지가 없음');
     const name = find('#account-bar .nm').textContent;
     check(name.startsWith('게스트 ') && find('#account-bar .st').textContent.includes('저장되지'),
       '임시 이름과 전적 미저장 표시');

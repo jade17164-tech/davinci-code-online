@@ -20,12 +20,51 @@ body.in-lobby .game-container:has(:is(#lobby-screen,#waiting-screen):not(.hidden
   font:600 15px/1.4 "Malgun Gothic",system-ui,sans-serif; letter-spacing:-.4px; box-shadow:0 0 45px #00101099;
 }
 html[data-bg] :is(#lobby-screen,#waiting-screen) {
-  background-image:var(--room-grain),radial-gradient(ellipse at 47% 36%,var(--felt-light),var(--felt) 56%,var(--felt-dark));
+  /* 선택한 색을 그대로 그린다. 로비의 normal 혼합 방식에서 질감이 색을 가리지 않도록 한다. */
+  background:var(--felt-dark) radial-gradient(ellipse at 47% 30%,var(--felt-light),var(--felt) 55%,var(--felt-dark));
+  background-blend-mode:normal;
 }
 :is(#lobby-screen,#waiting-screen) .lb-top {
   padding:0 1px clamp(8px,1.5dvh,14px); border-bottom:1px solid #dca65e44; justify-content:space-between; font-size:18px;
 }
 .room-icon { width:22px; height:22px; flex:none; fill:none; stroke:currentColor; stroke-width:1.85; stroke-linecap:round; stroke-linejoin:round; vertical-align:middle }
+
+/* 로그아웃과 방 관리 확인 창 */
+#confirm-modal {
+  --accent:#ffdc91; --ink:#37240c;
+  width:min(356px,calc(100vw - 36px)); max-width:none; max-height:calc(100dvh - 32px);
+  margin:auto; padding:26px 20px 20px; overflow:auto; overscroll-behavior:contain;
+  border-radius:26px; border:1px solid #89d3b74f; text-align:center;
+  background:radial-gradient(ellipse 85% 70% at 50% 0%,#17645380,transparent),#083932;
+  color:#fff9e9; font:500 15px/1.55 system-ui,sans-serif; letter-spacing:-.35px;
+  box-shadow:0 22px 70px #000a,inset 0 1px #ffffff12;
+}
+#confirm-modal::backdrop { background:#00110fba; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px) }
+#confirm-modal.danger { --accent:#ffab96; --ink:#501709 }
+#confirm-modal .confirm-symbol {
+  display:grid; place-items:center; width:56px; height:56px; margin:0 auto 15px; border-radius:18px;
+  background:#002c29b0; border:1px solid #cbf5dc36; color:var(--accent);
+}
+#confirm-modal .room-icon { width:27px; height:27px }
+#confirm-modal:not(.danger) .confirm-warn,#confirm-modal.danger .confirm-exit { display:none }
+#confirm-modal-title {
+  margin:0; padding:0; border:none; font:750 22px/1.35 system-ui,sans-serif;
+  letter-spacing:-.65px; color:inherit; text-shadow:none;
+}
+#confirm-modal-text { color:#d4ebe3; margin:9px 0 23px; white-space:pre-line; word-break:keep-all }
+#confirm-modal .confirm-actions { display:grid; grid-template-columns:1fr 1.35fr; gap:10px }
+#confirm-modal button {
+  min-height:50px; margin:0; padding:10px 4px; border:1px solid #87c5b04d; border-radius:15px;
+  color:#effff7; background:#154b42; text-shadow:none; box-shadow:none; font:700 16px/1.3 system-ui,sans-serif;
+}
+#confirm-modal #confirm-ok-btn { color:var(--ink); background:var(--accent); border-color:transparent }
+#confirm-modal button:focus-visible { outline:2px solid #fff4cc; outline-offset:3px }
+#confirm-modal button:active { transform:scale(.97) }
+@media (max-height:360px) {
+  #confirm-modal { padding-block:16px }
+  #confirm-modal .confirm-symbol { display:none }
+  #confirm-modal-text { margin-block:6px 15px }
+}
 :is(#lobby-screen,#waiting-screen) button:focus-visible { outline:3px solid #83f7ed; outline-offset:2px }
 .lb-top .lb-icon { color:#eed199; background:#041f1b96; border:none; width:41px; height:41px; box-shadow:none }
 #account-bar { padding:0; background:none; border:0; color:#fff7da; font-size:15px; gap:10px }
