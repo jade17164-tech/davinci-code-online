@@ -4,14 +4,38 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <!-- 홈 화면에 추가하면 주소창 없이 앱처럼 연다. 아이폰은 상태줄을 검은 띠로 두어(black) 시계·배터리 밑으로 내용이 숨지 않게 한다 -->
-  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="manifest" href="manifest.webmanifest" data-december="manifest-december.webmanifest">
   <meta name="theme-color" content="#1b0f07">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="다빈치 코드">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=b2a" data-december="icons/december/apple-touch-icon.png?v=x3">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=b2a" data-december="icons/december/icon-192.png?v=x3">
+  <script>
+    // 기기 현지 날짜 기준으로 매년 12월에만 산타 대시를 사용한다.
+    (() => {
+      const icons = Array.from(document.head.querySelectorAll('link[data-december]'),
+        link => ({ link, standard: link.getAttribute('href') }));
+      let timer;
+      function syncIcons() {
+        clearTimeout(timer);
+        const now = new Date();
+        const december = now.getMonth() === 11;
+        for (const { link, standard } of icons) {
+          const href = december ? link.dataset.december : standard;
+          if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+        }
+        // 백그라운드에서는 타이머를 쉬고 복귀할 때 날짜를 다시 확인한다.
+        if (document.hidden) return;
+        const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        timer = setTimeout(syncIcons, midnight - now);
+      }
+      syncIcons();
+      document.addEventListener('visibilitychange', syncIcons);
+      window.addEventListener('pageshow', syncIcons);
+    })();
+  </script>
   <title>다빈치 코드 온라인 (모드 및 타일 분배 방식별 방 분리)</title>
   <style>
 @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap');
