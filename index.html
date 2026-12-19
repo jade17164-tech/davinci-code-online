@@ -614,14 +614,6 @@ body.in-lobby .game-container { max-width: 440px; }
 .lb-label { margin: 12px 0 6px; font-size: 12px; font-weight: 900; color: #c9b48f; letter-spacing: .5px; }
 .lb-sheet .lb-check { margin-top: 12px; }
 
-.lb-tabs { display: flex; gap: 4px; margin-bottom: 12px; padding: 4px; border-radius: 14px; background: rgba(0,0,0,.35); }
-.lb-tabs button { flex: 1; margin: 0; padding: 9px; border: 0; border-radius: 10px; background: none; box-shadow: none; font-size: 15px; font-weight: 900; color: #c9b48f; }
-.lb-tabs button.on { background: var(--gold); color: var(--wood-dark); text-shadow: none; }
-.lb-field { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 0 14px; border-radius: 14px; background: var(--parchment);
-  border: 3px solid var(--wood-dark); box-shadow: inset 0 2px 4px rgba(0,0,0,.25); }
-.lb-field:focus-within { box-shadow: inset 0 2px 4px rgba(0,0,0,.25), 0 0 0 3px rgba(212,175,55,.45); }
-.lb-field i { font-style: normal; font-size: 18px; }
-.lb-field input { flex: 1; min-width: 0; width: auto; margin: 0; padding: 14px 0; border: 0; background: none; box-shadow: none; font-size: 16px; text-align: left; }
 .room-choice-list { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
 /* 프로필 카드: 승률 원 */
 .pf-ring { --p: 0; position: relative; width: 130px; height: 130px; margin: 10px auto; border-radius: 50%; display: flex; align-items: center; justify-content: center;
@@ -655,14 +647,15 @@ body.in-lobby .game-container { max-width: 440px; }
   .lb-sheet .lb-grab { display: none; }
 }
 </style>
-<link rel="stylesheet" href="guide.css?v=choices3">
-<link rel="stylesheet" href="login.css?v=06448d8">
-<link rel="stylesheet" href="rooms.css?v=9">
-<link rel="stylesheet" href="desktop.css?v=1" media="(min-width:960px) and (min-height:501px)">
-<link rel="stylesheet" href="play.css?v=seats3">
+<link rel="stylesheet" href="guide.css?v=tour1">
+<link rel="stylesheet" href="login.css?v=profile1">
+<link rel="stylesheet" href="rooms.css?v=memory2">
+<link rel="stylesheet" href="desktop.css?v=lounge1" media="(min-width:960px) and (min-height:501px)">
+<link rel="stylesheet" href="play.css?v=match3">
+<link rel="stylesheet" href="dice-screen.css?v=1">
 <link rel="stylesheet" href="invite.css?v=1">
 <link rel="stylesheet" href="friends.css?v=1">
-<link rel="stylesheet" href="ai.css?v=2">
+<link rel="stylesheet" href="ai.css?v=memory2">
 <link rel="stylesheet" href="round-result.css?v=1">
 </head>
 <body>
@@ -712,26 +705,66 @@ body.in-lobby .game-container { max-width: 440px; }
     <div class="lb-link"><button type="button" id="auth-join-link">회원가입</button><button type="button" id="open-rules-auth">게임 방법</button></div>
 
     <div id="auth-dim" class="lb-dim"></div>
-    <div id="auth-sheet" class="lb-sheet" role="dialog" aria-label="로그인" inert>
-      <div class="lb-grab"></div>
-      <div id="auth-tabs" class="lb-tabs"><button type="button" data-m="login">로그인</button><button type="button" data-m="register">회원가입</button></div>
-      <label class="lb-field"><i aria-hidden="true">👤</i><input type="text" id="auth-username-input" placeholder="아이디 (영문/숫자/밑줄 3~16자)" maxlength="16" autocomplete="username"></label>
-      <label class="lb-field"><i aria-hidden="true">🔒</i><input type="password" id="auth-password-input" placeholder="비밀번호 (6자 이상)" autocomplete="current-password"></label>
-      <label class="lb-field hidden" id="auth-nickname-field"><i aria-hidden="true">✏️</i><input type="text" id="auth-nickname-input" placeholder="닉네임" maxlength="12"></label>
-      <button id="btn-auth-submit" class="lb-big gold">로그인</button>
+    <div id="auth-sheet" class="lb-sheet" role="dialog" aria-modal="true" aria-label="로그인" inert>
+      <div class="account-header">
+        <div id="auth-tabs" role="group" aria-label="계정 메뉴">
+          <button type="button" data-m="login">로그인</button>
+          <button type="button" data-m="register">회원가입</button>
+        </div>
+        <button id="auth-close" class="input-icon" type="button" aria-label="계정 창 닫기"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="account-field">
+        <label for="auth-username-input">아이디</label>
+        <div class="account-input">
+          <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1a7.5 6 0 0 1 15 0v1"/></svg>
+          <input type="text" id="auth-username-input" placeholder="영문, 숫자, 밑줄 3~16자" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="username-error">
+        </div>
+        <span class="nickname-error" id="username-error" role="status"></span>
+      </div>
+      <div class="account-field">
+        <label for="auth-password-input">비밀번호</label>
+        <div class="account-input">
+          <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V8a5 5 0 0 1 10 0v2m-5 4v3"/></svg>
+          <input type="password" id="auth-password-input" placeholder="6자 이상" autocomplete="current-password" aria-describedby="password-error">
+          <button type="button" id="password-view" class="input-icon" aria-label="비밀번호 표시" aria-pressed="false">
+            <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="m4 4 16 16"/></svg>
+          </button>
+        </div>
+        <span class="nickname-error" id="password-error" role="status"></span>
+      </div>
+      <div class="account-field hidden" id="auth-nickname-field">
+        <label for="auth-nickname-input">닉네임 <small id="nickname-count"></small></label>
+        <div class="account-input">
+          <span id="auth-face" aria-hidden="true"></span>
+          <input id="auth-nickname-input" type="text" placeholder="공백 포함 8자 이내" autocomplete="nickname" aria-describedby="nickname-count auth-nickname-error">
+          <button type="button" data-suggest="auth" class="input-icon" aria-label="다른 닉네임 추천" title="다른 닉네임 추천"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3.4-1.5 4.5-3m5-6c1.1-1.5 2-3 4-3H21m-3-3 3 3-3 3"/></svg></button>
+        </div>
+        <span class="nickname-error" id="auth-nickname-error" role="status"></span>
+      </div>
+      <span id="auth-message" class="nickname-error" role="alert"></span>
+      <button id="btn-auth-submit" class="account-action">로그인</button>
     </div>
   </div>
 
-  <!-- 0-1. 구글 등 소셜 계정으로 처음 로그인했을 때의 닉네임 설정 화면 -->
-  <div id="nickname-setup-screen" class="card hidden">
-    <h3 style="margin-top:0;">닉네임 설정</h3>
-    <p style="font-size:13px; color:#ccc; margin:0 0 4px;">처음 오셨네요! 게임에서 사용할 닉네임을 정해주세요.</p>
-    <input type="text" id="setup-nickname-input" placeholder="닉네임" maxlength="12">
-    <div class="btn-group">
-      <button id="btn-nickname-submit" class="btn-start" style="margin-top:0;">시작하기</button>
+  <!-- 0-1. 소셜 계정으로 처음 로그인했을 때 닉네임과 프로필 미리보기 -->
+  <section id="nickname-setup-screen" class="hidden" aria-labelledby="nickname-title">
+    <div class="nickname-portrait" aria-hidden="true"><span id="setup-face"></span></div>
+    <div class="nickname-form">
+      <h2 id="nickname-title">닉네임 설정</h2>
+      <p id="nickname-help">게임에서 사용할 이름을 정해 주세요.</p>
+      <div class="account-field" id="setup-nickname-field">
+        <label for="setup-nickname-input">닉네임 <small id="setup-count"></small></label>
+        <div class="account-input">
+          <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5 4 4M4 16 17 3q1-1 2 0l2 2q1 1 0 2L8 20l-5 1Z"/></svg>
+          <input id="setup-nickname-input" type="text" placeholder="공백 포함 8자 이내" autocomplete="nickname" aria-describedby="setup-count nickname-help setup-nickname-error">
+          <button type="button" data-suggest="setup" class="input-icon" aria-label="다른 닉네임 추천" title="다른 닉네임 추천"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3.4-1.5 4.5-3m5-6c1.1-1.5 2-3 4-3H21m-3-3 3 3-3 3"/></svg></button>
+        </div>
+        <span class="nickname-error" id="setup-nickname-error" role="status"></span>
+      </div>
+      <button id="btn-nickname-submit" class="account-action">시작하기</button>
+      <button id="btn-setup-cancel" type="button">취소하고 로그아웃</button>
     </div>
-    <p id="btn-setup-cancel" style="font-size:12px; color:#ccc; margin-top:10px; cursor:pointer; text-decoration:underline;">취소하고 로그아웃</p>
-  </div>
+  </section>
 
   <!-- 1. 메인 로비 -->
   <div id="lobby-screen" class="card hidden">
@@ -743,7 +776,7 @@ body.in-lobby .game-container { max-width: 440px; }
     </div>
     <div class="lb-hero">
       <div class="lb-brand">
-        <h2>다빈치 코드<small>Da Vinci Code</small></h2>
+        <h2>다빈치 코드<small lang="en">Da Vinci Code</small></h2>
         <button id="practice-lobby" type="button">
           <img src="icons/joker-guide.png" alt="대시">
           <span>튜토리얼<svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
@@ -760,8 +793,18 @@ body.in-lobby .game-container { max-width: 440px; }
         <button id="btn-open-create" class="room-primary"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg> 방 만들기</button>
       </div>
       <button type="button" id="open-ai" aria-haspopup="dialog">
-        <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 7V3m-2 0h4M2 12v4m20-4v4M8 12v2m8-2v2M10 17h4"/><rect x="4" y="7" width="16" height="14" rx="5"/></svg>
-        AI 대전 <small>혼자서 2~4인전</small>
+        <svg class="ai-avatar" viewBox="0 0 48 48" aria-hidden="true">
+          <defs><linearGradient id="ai-shell" x2=".4" y2="1"><stop stop-color="#fffae8"/><stop offset=".7" stop-color="#ffdfa4"/><stop offset="1" stop-color="#cf8a43"/></linearGradient></defs>
+          <g transform="rotate(-9 24 24)">
+            <path d="M24 15V6" stroke="#ffc960" stroke-width="3"/><circle cx="24" cy="6" r="3" fill="#ffe29f"/>
+            <rect x="2" y="22" width="44" height="12" rx="5" fill="#d79242"/>
+            <rect x="6" y="12" width="36" height="30" rx="12" fill="url(#ai-shell)"/>
+            <rect x="10" y="17" width="28" height="20" rx="9" fill="#06302e"/>
+            <path d="M17.5 24v3m13-3v3" stroke="#82ffd6" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M21 30q3 3.5 6 0" fill="none" stroke="#ffefbe" stroke-width="1.7" stroke-linecap="round"/>
+          </g>
+        </svg>
+        AI 대전 <small>2~4인전 · 난이도 3단계</small>
         <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
       </button>
       <section class="open-rooms" aria-labelledby="open-heading">
@@ -774,6 +817,20 @@ body.in-lobby .game-container { max-width: 440px; }
         </header>
         <div id="room-list"><div class="room-list-empty">방을 찾고 있어요…</div></div>
       </section>
+      <aside id="lobby-tour" aria-label="대시의 로비 안내" hidden>
+        <div id="tour-dash" aria-hidden="true"><img src="icons/joker-guide.png" alt=""></div>
+        <div class="tour-bubble">
+          <div aria-live="polite" aria-atomic="true">
+            <strong id="tour-topic"></strong><span id="tour-step"></span>
+            <p id="tour-line"></p>
+          </div>
+          <div class="tour-actions">
+            <button id="tour-voice" type="button">음성 끄기</button>
+            <button id="tour-skip" type="button">건너뛰기</button>
+            <button id="tour-next" type="button">다음</button>
+          </div>
+        </div>
+      </aside>
     </div>
 
     <!-- 설정: 배경색. 기기마다 따로 저장된다 -->
@@ -859,11 +916,13 @@ body.in-lobby .game-container { max-width: 440px; }
           <button type="button" data-value="5">5장</button>
         </div>
       </section>
-      <label class="create-switch create-log">
-        <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 5-2 6-2 8h16c0-2-2-3-2-8M10 20q2 2 4 0"/></svg>
-        <span><strong id="log-title">게임 기록 알림창</strong><small id="log-help">꺼도 기록은 목록에 남아요.</small></span>
-        <input type="checkbox" role="switch" id="create-log-popup" aria-labelledby="log-title" aria-describedby="log-help" checked>
-      </label>
+      <fieldset class="record-choice create-log">
+        <legend>추리 방식</legend>
+        <div class="record-options">
+        <label><input type="radio" name="create-record" value="beginner" checked><span>초보자<small>기록 + 개인 메모</small></span></label>
+        <label><input type="radio" name="create-record" value="memory"><span>기억 모드<small>개인 메모만</small></span></label>
+        </div>
+      </fieldset>
       <label class="create-switch create-watch">
         <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0-10 16-20 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>
         관전으로 시작
@@ -895,7 +954,7 @@ body.in-lobby .game-container { max-width: 440px; }
       <div class="wr-code"><small>방 코드</small><b id="waiting-room-code">-</b>
         <button id="btn-copy-code" type="button"><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 8h11v13H9ZM5 16H3V3h12v1"/></svg> <span role="status">복사</span></button>
       </div>
-      <div class="wr-tags"><span id="room-mode-info"></span> · <span id="room-tile-info"></span> · <b id="room-occupancy"></b></div>
+      <div class="wr-tags"><span id="room-mode-info"></span> · <span id="room-tile-info"></span> · <span id="room-record-info"></span> · <b id="room-occupancy"></b></div>
     </div>
     <div class="wr-ring">
       <div class="wr-table">
@@ -937,6 +996,7 @@ body.in-lobby .game-container { max-width: 440px; }
       <div id="game-options">
         <button id="open-rules-game" class="btn-rules">게임 방법</button>
         <button id="sfx-toggle" class="btn-rules" role="switch" aria-checked="true">효과음</button>
+        <button id="match-toggle" class="btn-rules" type="button">대시 반응 <span>해설</span></button>
         <button id="landscape-btn" class="btn-rules hidden">가로 화면</button>
         <button id="reset-game-btn" class="btn-reset">나가기</button>
       </div>
@@ -947,6 +1007,10 @@ body.in-lobby .game-container { max-width: 440px; }
       <span id="ai-badge" hidden></span>
     </div>
 
+    <aside id="match-reaction" hidden aria-label="대시 해설">
+      <div id="match-actor" aria-hidden="true"><img src="icons/joker-guide.png" alt=""></div>
+      <div id="match-words" role="status" aria-atomic="true"></div>
+    </aside>
     <div id="board-shade" hidden></div>
     <div id="board-panels"></div>
     <div id="game-columns">
@@ -957,8 +1021,13 @@ body.in-lobby .game-container { max-width: 440px; }
         <div id="feed">
           <div class="feed-tabs">
             <button type="button" data-feed="log" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a9 9 0 1 1 .5 7M4 4v5h5M12 7v5l3 2"/></svg>기록</button>
+            <button type="button" data-feed="notes" aria-controls="round-notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M19 2l3 3-11 11-4 1 1-4z"/></svg>메모</button>
             <button type="button" data-feed="chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 8 0 0 1-9 8 10 10 0 0 1-4-.8L3 20l1.4-4.5A9 8 0 1 1 21 11Z"/></svg>채팅<span id="chat-badge" class="hidden">0</span></button>
             <button type="button" id="feed-fold" aria-label="기록·채팅 접기/펴기" aria-expanded="true">▾</button>
+          </div>
+          <div id="round-notes" hidden>
+            <label for="note-pad">나만 보는 메모</label><small>이번 판에서만 유지돼요</small>
+            <textarea id="note-pad" rows="4" maxlength="1500" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="기억할 단서를 자유롭게 적어 보세요."></textarea>
           </div>
           <div id="log-history" class="log-history"></div>
           <div id="game-chat" class="chat-container">
@@ -1106,13 +1175,11 @@ body.in-lobby .game-container { max-width: 440px; }
 </div>
 
 <!-- 같은 코드의 방이 여러 개일 때 고르는 창 -->
-<div id="room-choice-modal" class="modal-overlay hidden">
-  <div class="modal-content" style="text-align: center;">
+<dialog id="room-choice-modal" aria-labelledby="room-choice-title">
     <h2 id="room-choice-title">방 고르기</h2>
     <div id="room-choice-list" class="room-choice-list"></div>
-    <button id="room-choice-cancel" class="close-btn">취소</button>
-  </div>
-</div>
+    <button type="button" id="room-choice-cancel">취소</button>
+</dialog>
 
 <dialog id="friends-modal" aria-labelledby="friends-heading">
   <header>
@@ -1195,6 +1262,13 @@ body.in-lobby .game-container { max-width: 440px; }
     <label><input type="radio" name="ai-count" value="3"><span>3인<small>나 + AI 2명</small></span></label>
     <label><input type="radio" name="ai-count" value="4"><span>4인<small>나 + AI 3명</small></span></label>
   </fieldset>
+  <fieldset class="record-choice ai-log">
+        <legend>추리 방식</legend>
+        <div class="record-options">
+        <label><input type="radio" name="ai-record" value="beginner" checked><span>초보자<small>기록 + 개인 메모</small></span></label>
+        <label><input type="radio" name="ai-record" value="memory"><span>기억 모드<small>개인 메모만</small></span></label>
+        </div>
+      </fieldset>
   <h3>난이도</h3>
   <button type="button" data-ai="easy"><i aria-hidden="true"></i><b>초급</b><span>한 번 맞히면 차례를 넘겨요</span></button>
   <button type="button" data-ai="normal"><i aria-hidden="true"></i><b>중급</b><span>후보가 적은 타일부터 노려요</span></button>
@@ -1208,16 +1282,20 @@ body.in-lobby .game-container { max-width: 440px; }
 </dialog>
 <script src="vendor/three.r128.min.js"></script>
 <script src="vendor/GLTFLoader.js"></script>
-<script src="dash.js?v=round1"></script>
-<script src="guide.js?v=choices3"></script>
+<script src="dash.js?v=match3"></script>
+<script src="match-commentary.js?v=1"></script>
+<script src="guide.js?v=match3"></script>
 <script src="board3d.js?v=seats3"></script>
 <script type="module">
 import { createRoomInvite, newInviteId, seatInvitee } from './invite.js?v=3';
-import { newDuel, playMove, botAction, botView, levels } from './ai.js?v=3';
+import {beginDice, applyDice} from './dice-order.js';
+import {createDiceScreen} from './dice-screen.js';
+import {diceSound} from './dice-scene.js';
+import { newDuel, playMove, botAction, botView, levels } from './ai.js?v=memory2';
 import { createRoundResult, playRoundChord } from './round-result.js?v=2';
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getDatabase, ref, set, onValue, update, get, remove, push, onDisconnect, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { createPresence, offlineSince, roomAfterExit } from './presence.js?v=2';
+import { createPresence, offlineSince, roomAfterExit } from './presence.js?v=3';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInAnonymously, setPersistence, browserSessionPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
 import { createFriends } from './friends.js?v=1';
@@ -1267,14 +1345,20 @@ let activeChatTab = 'all';
 let currentGuessTarget = { pid: null, idx: null };
 let confirmCallback = null;
 
-// 두 모드 모두 목록에 기록한다. 기존 방과 저장된 설정의 모드 이름을 유지한다.
-const logPopup = document.getElementById('create-log-popup');
-const selectedLogMode = () => logPopup.checked ? 'default' : 'beginner';
-logPopup.checked = localStorage.getItem('davinci_log_mode') !== 'beginner';
-logPopup.addEventListener('change', () => localStorage.setItem('davinci_log_mode', selectedLogMode()));
+// 방장이 정한 기록 방식은 한 판 동안 참가자와 관전자 모두에게 동일하다.
+const selectedLogMode = (group='create') => document.querySelector('input[name="'+group+'-record"]:checked').value;
+for (const group of ['create','ai']) {
+  const key='davinci_record_'+group;
+  const memory=document.querySelector('input[name="'+group+'-record"][value="memory"]');
+  if (localStorage.getItem(key)==='memory') memory.checked=true;
+  for (const option of document.getElementsByName(group+'-record')) {
+    option.addEventListener('change',()=>localStorage.setItem(key,selectedLogMode(group)));
+  }
+}
 let logMode = selectedLogMode();
 let lastSeenLog = null;
 let logHistoryList = [];
+let restoredGuesses = 0;
 
 // 닉네임 자동 추천: "~하는" 수식어 30개 + 동물 이름 30개를 조합해서 세션마다 하나로 고정 추천
 const NICKNAME_ADJECTIVES = [
@@ -1294,16 +1378,56 @@ const NICKNAME_ANIMALS = [
   "고슴도치", "수달", "비버", "사슴", "기린"
 ];
 
-function getSuggestedNickname() {
-  const cached = sessionStorage.getItem('davinci_suggested_nickname');
-  if (cached) return cached;
+const nicknameLimit = 8;
+const nicknameSegments = typeof Intl.Segmenter === 'function'
+  ? new Intl.Segmenter('ko', {granularity:'grapheme'}) : null;
+function nicknameLength(value) {
+  const name = value.trim().normalize('NFC');
+  let length = 0;
+  for (const char of nicknameSegments ? nicknameSegments.segment(name) : name) length++;
+  return length;
+}
+function getSuggestedNickname(refresh = false) {
+  const cached = sessionStorage.getItem('davinci_suggested_nickname')?.trim();
+  if (!refresh && cached && nicknameLength(cached) <= nicknameLimit) return cached;
 
   const adjective = NICKNAME_ADJECTIVES[Math.floor(Math.random() * NICKNAME_ADJECTIVES.length)];
   const animal = NICKNAME_ANIMALS[Math.floor(Math.random() * NICKNAME_ANIMALS.length)];
-  const suggested = `${adjective} ${animal}`;
+  const spaced = `${adjective} ${animal}`;
+  const suggested = nicknameLength(spaced) > nicknameLimit ? adjective + animal : spaced;
 
   sessionStorage.setItem('davinci_suggested_nickname', suggested);
   return suggested;
+}
+
+// 조합 중인 한글·이모지를 자르지 않고 신규 프로필을 저장하기 전에만 검사한다.
+function checkNickname(input) {
+  const length = nicknameLength(input.value);
+  const over = length > nicknameLimit;
+  const message = over ? `공백 포함 ${nicknameLimit}자까지 가능해요. ${length-nicknameLimit}자 줄여 주세요.` : '';
+  input.setCustomValidity(message);
+  input.setAttribute('aria-invalid', String(over));
+  document.getElementById(input.id.replace('-input','-error')).textContent = message;
+  const signup = input.id === 'auth-nickname-input';
+  const counter = document.getElementById(signup ? 'nickname-count' : 'setup-count');
+  counter.textContent = length + ' / ' + nicknameLimit;
+  counter.classList.toggle('over', over);
+  // roomFace는 이름을 그대로 출력하지 않고 미리 정의된 동물 SVG만 반환한다.
+  const face = document.getElementById(signup ? 'auth-face' : 'setup-face');
+  face.innerHTML = roomFace(over ? '' : input.value.trim().normalize('NFC') || getSuggestedNickname());
+}
+for (const id of ['auth-nickname-input','setup-nickname-input']) {
+  const input = document.getElementById(id);
+  input.addEventListener('input', () => checkNickname(input));
+}
+function newNickname(id) {
+  const input = document.getElementById(id);
+  checkNickname(input);
+  if (!input.validity.valid) {
+    input.focus();
+    return null;
+  }
+  return input.value.trim().normalize('NFC') || getSuggestedNickname();
 }
 
 // ---- 세션 저장/복구 (모바일에서 백그라운드 갔다 왔을 때 튕기지 않도록) ----
@@ -1461,22 +1585,90 @@ let lastRoomSnapshotData = null;
 // 로그인 화면: 첫 화면은 버튼 둘, 아이디 입력은 아래에서 올라오는 창(로그인/회원가입 탭)
 const authSheet = document.getElementById('auth-sheet');
 const authDim = document.getElementById('auth-dim');
+const authUser = document.getElementById('auth-username-input');
+const authPass = document.getElementById('auth-password-input');
+const authMessage = document.getElementById('auth-message');
+const passView = document.getElementById('password-view');
+const accountBackground = document.querySelectorAll('#auth-screen > :is(.auth-hero,.lb-link,.lb-menu)');
+function setPasswordView(visible) {
+  authPass.type = visible ? 'text' : 'password';
+  passView.setAttribute('aria-pressed', String(visible));
+}
+passView.addEventListener('click', () => setPasswordView(authPass.type === 'password'));
+function fieldError(field, message = '') {
+  field.setAttribute('aria-invalid', String(!!message));
+  document.getElementById(field.getAttribute('aria-describedby')).textContent = message;
+}
+for (const field of [authUser, authPass]) {
+  field.addEventListener('input', () => { fieldError(field); authMessage.textContent = ''; });
+}
+for (const button of document.querySelectorAll('button[data-suggest]')) {
+  button.addEventListener('click', () => {
+    const input = document.getElementById(button.dataset.suggest + '-nickname-input');
+    input.value = getSuggestedNickname(true);
+    checkNickname(input);
+  });
+}
 function renderAuthMode() {
   const nicknameField = document.getElementById('auth-nickname-input');
   document.getElementById('auth-nickname-field').classList.toggle('hidden', authMode === 'login');
   if (authMode !== 'login' && !nicknameField.value.trim()) nicknameField.value = getSuggestedNickname();
-  document.getElementById('btn-auth-submit').innerText = authMode === 'login' ? '로그인' : '가입하기';
-  document.querySelectorAll('#auth-tabs button').forEach(b => b.classList.toggle('on', b.dataset.m === authMode));
+  if (authMode !== 'login') checkNickname(nicknameField);
+  const registering = authMode === 'register';
+  fieldError(authUser);
+  fieldError(authPass);
+  authMessage.textContent = '';
+  setPasswordView(false);
+  authPass.autocomplete = registering ? 'new-password' : 'current-password';
+  authSheet.setAttribute('aria-label', registering ? '회원가입' : '로그인');
+  document.getElementById('btn-auth-submit').innerText = registering ? '가입하기' : '로그인';
+  document.querySelectorAll('#auth-tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === authMode)));
 }
+// 가상 키보드가 레이아웃 높이를 바꾸지 않는 브라우저에서도 계정 창을 보이는 영역에 고정한다.
+function fitAccountViewport() {
+  const viewport = window.visualViewport;
+  if (!viewport || Math.abs(viewport.scale - 1) > .01) return;
+  const setup = document.getElementById('nickname-setup-screen');
+  const panel = authSheet.classList.contains('open') ? authSheet : !setup.classList.contains('hidden') ? setup : null;
+  if (!panel) return;
+  panel.style.setProperty('--view-height', viewport.height + 'px');
+  panel.style.setProperty('--view-top', viewport.offsetTop + 'px');
+  panel.classList.toggle('compact-account', viewport.height < 480);
+  const active = document.activeElement;
+  if (panel.contains(active) && active.matches('input')) {
+    const box = active.getBoundingClientRect();
+    const bounds = panel.getBoundingClientRect();
+    if (box.bottom > bounds.bottom || box.top < bounds.top) panel.scrollTop += box.top - bounds.top - 52;
+  }
+}
+window.visualViewport?.addEventListener('resize', fitAccountViewport);
+window.visualViewport?.addEventListener('scroll', fitAccountViewport);
+authSheet.addEventListener('focusin', () => requestAnimationFrame(fitAccountViewport));
+let authOpener;
 // mode: 'login' | 'register' | null(닫기)
 function openAuthSheet(mode) {
-  if (mode) { authMode = mode; renderAuthMode(); }
+  if (mode) {
+    authOpener = document.getElementById(mode === 'login' ? 'btn-open-idlogin' : 'auth-join-link');
+    authMode = mode;
+    renderAuthMode();
+  }
+  accountBackground.forEach(el => { el.inert = !!mode; });
   authSheet.inert = !mode;
   authSheet.classList.toggle('open', !!mode);
   authDim.classList.toggle('open', !!mode);
-  if (mode) document.getElementById('auth-username-input').focus({ preventScroll: true });   // 폰 키보드는 누른 순간에 포커스해야 뜬다
+  if (mode) {
+    authSheet.scrollTop = 0;
+    fitAccountViewport();
+    authUser.focus({preventScroll:true});
+  } else {
+    setPasswordView(false);
+    authPass.value = '';
+    if (!document.getElementById('auth-screen').classList.contains('hidden')) authOpener?.focus({preventScroll:true});
+    authOpener = null;
+  }
 }
 renderAuthMode();
+document.getElementById('auth-close').addEventListener('click', () => openAuthSheet(null));
 document.getElementById('btn-open-idlogin').addEventListener('click', () => openAuthSheet('login'));
 document.getElementById('auth-join-link').addEventListener('click', () => openAuthSheet('register'));
 document.getElementById('auth-tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { authMode = b.dataset.m; renderAuthMode(); } });
@@ -1554,15 +1746,23 @@ document.getElementById('btn-auth-submit').addEventListener('click', () => {
   const username = document.getElementById('auth-username-input').value.trim();
   const password = document.getElementById('auth-password-input').value;
 
-  if (!isValidUsername(username)) return alert('[오류] 아이디는 영문/숫자/밑줄 3~16자로 입력해주세요.');
-  if (password.length < 6) return alert('[오류] 비밀번호는 6자 이상이어야 합니다.');
+  authMessage.textContent = '';
+  if (!isValidUsername(username)) {
+    fieldError(authUser, '영문, 숫자, 밑줄로 3~16자를 입력해 주세요.');
+    return authUser.focus();
+  }
+  if (password.length < 6) {
+    fieldError(authPass, '비밀번호는 6자 이상 입력해 주세요.');
+    return authPass.focus();
+  }
 
   const email = usernameToEmail(username);
 
   if (authMode === 'login') {
-    signInWithEmailAndPassword(auth, email, password).catch((err) => alert(loginErrorMessage(err)));
+    signInWithEmailAndPassword(auth, email, password).catch(err => { authMessage.textContent = loginErrorMessage(err); });
   } else {
-    const nickname = document.getElementById('auth-nickname-input').value.trim() || getSuggestedNickname();
+    const nickname = newNickname('auth-nickname-input');
+    if (!nickname) return;
     isRegistering = true;
     let createdCred = null;
     createUserWithEmailAndPassword(auth, email, password).then((cred) => {
@@ -1575,7 +1775,7 @@ document.getElementById('btn-auth-submit').addEventListener('click', () => {
     }).catch((err) => {
       isRegistering = false;
       if (createdCred) createdCred.user.delete().catch(() => {});
-      alert(loginErrorMessage(err));
+      authMessage.textContent = loginErrorMessage(err);
     });
   }
 });
@@ -1636,14 +1836,17 @@ function showNicknameSetup(user) {
   document.getElementById('auth-screen').classList.add('hidden');
   const input = document.getElementById('setup-nickname-input');
   input.value = getSuggestedNickname();
+  checkNickname(input);
   document.getElementById('nickname-setup-screen').classList.remove('hidden');
-  input.focus();
+  fitAccountViewport();
+  input.focus({preventScroll:true});
 }
 
 document.getElementById('btn-nickname-submit').addEventListener('click', () => {
   const user = pendingNewUser;
   if (!user) return;
-  const nickname = document.getElementById('setup-nickname-input').value.trim() || getSuggestedNickname();
+  const nickname = newNickname('setup-nickname-input');
+  if (!nickname) return;
 
   const profile = { username: usernameFromSocialUser(user), nickname, wins: 0, totalGames: 0, createdAt: Date.now() };
   isRegistering = true; // 프로필 저장이 끝나기 전에 onAuthStateChanged가 "프로필 없음"으로 오판하지 않도록 막는다
@@ -2015,7 +2218,14 @@ function renderRoomList(allRooms) {
   document.getElementById('room-count').textContent = keys.length;
   if (!keys.length) {
     friends.setRooms(hosts);
-    list.innerHTML = '<div class="room-list-empty">아직 열린 방이 없어요. 첫 방을 만들어 보세요.</div>';
+    list.innerHTML = `<div class="room-list-empty">
+      <svg aria-hidden="true" viewBox="0 0 110 60" fill="none" stroke="currentColor" stroke-width="1.6">
+        <g transform="rotate(-16 38 35)"><rect x="22" y="15" width="29" height="37" rx="5"/><path d="M28 33h17"/></g>
+        <g transform="rotate(16 68 35)"><rect x="56" y="14" width="29" height="38" rx="5" fill="#0b3733"/><path d="M64 28q0-6 6-6c7 0 7 8 3 10q-3 2-3 5m0 4v2"/></g>
+        <path fill="#ffdb91" stroke="none" d="m94 5 2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm-80 7 1.5 4.5L20 18l-4.5 1.5L14 24l-1.5-4.5L8 18l4.5-1.5Z"/>
+      </svg>
+      <strong>아직 열린 방이 없어요</strong>방을 만들고 친구를 초대해 보세요.
+    </div>`;
     return;
   }
   const rows = keys.map(key => {
@@ -2033,9 +2243,9 @@ function renderRoomList(allRooms) {
     if (host?.accountId) hosts.push({id:host.accountId, row, code:maskRoomCode(code)});
     row.innerHTML = `${roomFace(name)}
       <span class="room-details"><strong>${esc(name)}의 방</strong>
-        <small>${ROOM_MODES[mode]} · ${maskRoomCode(code)} · 타일 ${tiles === 'auto' ? '자동' : esc(tiles)+'장'}</small>
+        <small>${ROOM_MODES[mode]} · ${room.logMode==='memory'?'기억 모드':'기록 켬'} · ${maskRoomCode(code)}<span class="tile-label"> · ${tiles === 'auto' ? '자동' : esc(tiles)+'장'}</span></small>
       </span>
-      <span class="room-cap">${count} / ${max}<small>${playing ? '게임 중' : full ? '가득 참' : ''}${spectators ? ' 관전 '+spectators : ''}</small></span><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg> `;
+      <span class="room-cap"><b>${count}</b> / ${max}<small>${playing ? '게임 중' : full ? '가득 참' : ''}${spectators ? ' 관전 '+spectators : ''}</small></span><svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg> `;
     row.addEventListener('click', () => {
       document.getElementById('room-input').value = code.slice(0, 2);
       codeBoxRender['room-input']();
@@ -2135,7 +2345,7 @@ window.addEventListener('hashchange', () => {
   document.getElementById('profile-modal').close();
   document.getElementById('friends-modal').close();
   if (confirmDialog.open) cancelConfirmation();
-  document.getElementById('room-choice-modal').classList.add('hidden');
+  document.getElementById('room-choice-modal').close();
   setSheet(null);
   roomInvite.openPending();
 });
@@ -2221,6 +2431,7 @@ function showCustomConfirm(title, message, isDanger, onOkCallback) {
   document.getElementById('confirm-modal-text').textContent = message;
   document.getElementById('confirm-ok-btn').textContent = title;
   confirmCallback = onOkCallback;
+  window.gameGuide?.match?.stop();
   confirmDialog.showModal();
 }
 
@@ -2239,11 +2450,54 @@ document.getElementById('chat-input-waiting').addEventListener('keypress', (e) =
 document.getElementById('chat-send-game').addEventListener('click', sendChatMessage);
 // 기록·채팅 창: 탭으로 고르고 ▾로 접는다. 채팅 탭이 펼쳐져 보일 때만 '읽음'으로 친다.
 const feedEl = document.getElementById('feed');
+const notePad=document.getElementById('note-pad');
+const noteStore='davinci_private_note_v1';
+let noteRound='';
+function resetNote() {
+  notePad.value='';
+  noteRound='';
+  try { sessionStorage.removeItem(noteStore); } catch {}
+}
+function bindNotebook(data) {
+  const key=JSON.stringify([myAccountId,myPlayerId,currentRoomKey,data.roundId]);
+  if (key===noteRound) return;
+  noteRound=key;
+  notePad.value='';
+  try {
+    const saved=JSON.parse(sessionStorage.getItem(noteStore));
+    if (saved?.key===key && typeof saved.text==='string') notePad.value=saved.text;
+    else sessionStorage.removeItem(noteStore);
+  } catch {}
+  feedEl.classList.toggle('memory',logMode==='memory');
+  setFeed(logMode==='memory'?'notes':'log',true);
+}
+window.addEventListener('davinci:room-exit',resetNote);
+notePad.addEventListener('input',()=>{
+  if (!noteRound) return;
+  try {
+    if (notePad.value) sessionStorage.setItem(noteStore, JSON.stringify({key:noteRound,text:notePad.value}));
+    else sessionStorage.removeItem(noteStore);
+  } catch {}
+});
+notePad.addEventListener('keydown',e=>{
+  if (e.key==='Escape' && !e.isComposing) {
+    setFeed('notes',true);
+    feedEl.querySelector('[data-feed="notes"]').focus({preventScroll:true});
+  }
+});
 function setFeed(tab, folded) {
+  if (tab==='log' && logMode==='memory') tab='notes';
+  const writing = tab==='notes' && !folded;
+  if (!writing && document.activeElement===notePad) notePad.blur();
+  document.getElementById('round-notes').hidden=!writing;
+  feedEl.classList.toggle('writing',writing);
   if (!folded) closePlayPanel();
   feedEl.classList.toggle('chat', tab === 'chat');
   feedEl.classList.toggle('folded', folded);
-  feedEl.querySelectorAll('[data-feed]').forEach(b => b.classList.toggle('on', b.dataset.feed === tab));
+  feedEl.querySelectorAll('[data-feed]').forEach(b => {
+    b.classList.toggle('on', b.dataset.feed === tab);
+    b.setAttribute('aria-expanded',String(!folded && b.dataset.feed===tab));
+  });
   const fold = document.getElementById('feed-fold');
   fold.textContent = folded ? '▸' : '▾';
   fold.setAttribute('aria-expanded', !folded);
@@ -2261,7 +2515,7 @@ function setFeed(tab, folded) {
 feedEl.querySelectorAll('[data-feed]').forEach(b => b.addEventListener('click', () =>
   setFeed(b.dataset.feed, b.classList.contains('on') && !feedEl.classList.contains('folded'))));
 document.getElementById('feed-fold').addEventListener('click', () =>
-  setFeed(feedEl.classList.contains('chat') ? 'chat' : 'log', !feedEl.classList.contains('folded')));
+  setFeed(feedEl.querySelector('[data-feed].on').dataset.feed,!feedEl.classList.contains('folded')));
 setFeed('log', true);
 
 // 가로 화면: 폰에서 전체 화면으로 바꾸고 가로로 고정한다. 안드로이드 크롬만 된다(아이폰은 폰을 직접 돌리면 된다).
@@ -2300,7 +2554,7 @@ for (const button of panelButtons) button.onclick = () => {
 };
 boardShade.onclick = closePlayPanel;
 document.getElementById('game-options').addEventListener('click', e => {
-  if (e.target.closest('button:not(#sfx-toggle)')) closePlayPanel();
+  if (e.target.closest('button:not(#sfx-toggle):not(#match-toggle)')) closePlayPanel();
 });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !gameScreenEl.dataset.panel) return;
@@ -2375,7 +2629,11 @@ document.getElementById('btn-open-join').addEventListener('click', () => {
 document.getElementById('btn-open-settings').addEventListener('click', () => setSheet('settings'));
 // 배경색: <html data-bg>로 펠트 색을 바꾸고 이 기기에 기억한다 (처음 그리는 색은 <body> 바로 아래 스크립트가 맞춘다)
 const bgSwatches = document.getElementById('bg-swatches');
-const markBg = () => bgSwatches.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.bg === (document.documentElement.dataset.bg || '')));
+const markBg = () => bgSwatches.querySelectorAll('button').forEach(b => {
+  const selected = b.dataset.bg === (document.documentElement.dataset.bg || '');
+  b.classList.toggle('on', selected);
+  b.setAttribute('aria-pressed', String(selected));
+});
 bgSwatches.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.bg) document.documentElement.dataset.bg = b.dataset.bg; else delete document.documentElement.dataset.bg;
@@ -2389,7 +2647,7 @@ document.getElementById('close-create').addEventListener('click', () => setSheet
 for (const btn of lobbyScreenEl.querySelectorAll('.dismiss-sheet')) btn.onclick = () => setSheet(null);
 lobbyScreenEl.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !e.isComposing && createDim.classList.contains('open') &&
-      document.getElementById('room-choice-modal').classList.contains('hidden')) setSheet(null);
+      !document.getElementById('room-choice-modal').open) setSheet(null);
 });
 document.getElementById('btn-dice').addEventListener('click', rollRoomCode);
 // 방 코드 네 칸. 화면은 칸 네 개, 값은 숨긴 input(room-input 등)에 모아 둔다 — 나머지 코드는 그 값을 읽는다.
@@ -2548,20 +2806,21 @@ async function joinByCode() {
 }
 // 같은 번호의 방이 설정만 다르게 여러 개일 때 고르게 한다
 function showRoomChoice(code, list, go) {
+  const dialog = document.getElementById('room-choice-modal');
   const box = document.getElementById('room-choice-list');
   box.textContent = '';
   document.getElementById('room-choice-title').textContent = `${code}번 방이 ${list.length}개 있어요`;
   list.forEach(c => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'lb-big wood';
-    b.textContent = `${ROOM_MODES[c.gameMode]} · ${c.tileSetting === 'auto' ? '자동' : c.tileSetting + '장'}`;
-    b.addEventListener('click', () => { document.getElementById('room-choice-modal').classList.add('hidden'); go(c); });
+    b.className = 'room-option';
+    b.textContent = `${ROOM_MODES[c.gameMode]} · 타일 ${c.tileSetting === 'auto' ? '자동' : c.tileSetting + '장'}`;
+    b.addEventListener('click', () => { dialog.close(); go(c); });
     box.appendChild(b);
   });
-  document.getElementById('room-choice-modal').classList.remove('hidden');
+  dialog.showModal();
 }
-document.getElementById('room-choice-cancel').addEventListener('click', () => document.getElementById('room-choice-modal').classList.add('hidden'));
+document.getElementById('room-choice-cancel').addEventListener('click', () => document.getElementById('room-choice-modal').close());
 
 // 게스트의 인증 UID는 탭의 재접속 확인에만 쓰고 방에는 프로필 링크를 남기지 않는다.
 function roomIdentity() {
@@ -2812,6 +3071,7 @@ function listenToRoom(resuming = false) {
     // 대기실 화면을 거치지 않는 재대결이나 재접속도 새 판에서는 입력을 허용한다.
     if (data.roundId !== lastRoomSnapshotData?.roundId) {
       isGameOverHandled = false;
+      window.gameGuide?.match?.reset();
       fxPrev = null;
       resetLogTracking();
     }
@@ -2821,6 +3081,8 @@ function listenToRoom(resuming = false) {
     logMode = data.logMode || 'default';
 
     if (data.gameState === "waiting") {
+      diceScreen.close();
+      resetNote();
       // 다른 사람이 먼저 복귀해도 내 기록과 최종 패는 직접 닫을 때까지 유지한다.
       roundResult.sync(data,myPlayerId);
       isGameOverHandled = false;
@@ -2856,6 +3118,7 @@ function listenToRoom(resuming = false) {
 function resetLogTracking() {
   lastSeenLog = null;
   logHistoryList = [];
+  restoredGuesses = 0;
   const historyEl = document.getElementById('log-history');
   if (historyEl) historyEl.innerHTML = '';
   document.getElementById('log-modal').classList.add('hidden');
@@ -2871,6 +3134,18 @@ function tileHistoryEntry(text) {
 }
 
 function handleLogUpdate(newLog, data) {
+  if (logMode==='memory') return;
+  // 재접속 시 이번 판에서 공개된 추리만 순서대로 복구한다.
+  const guesses = data?.roundGuesses;
+  if (Array.isArray(guesses)) {
+    if (restoredGuesses<guesses.length) {
+      logHistoryList.push(...guesses.slice(restoredGuesses).filter(s=>typeof s==='string'));
+      restoredGuesses=guesses.length;
+      lastSeenLog=guesses.at(-1);
+      renderLogHistory();
+    }
+    if (newLog===guesses.at(-1)) return;
+  }
   if (!newLog || typeof newLog !== 'string') return;
   // 동시에 놓는 시작 패는 마지막 사람이 마친 뒤 한 줄로만 남긴다.
   const initial = newLog.endsWith(' 님이 모든 초기 타일 배치를 완료하고 게임에 참여했습니다!') ||
@@ -3030,6 +3305,7 @@ function updateWaitingRoomUI(data) {
   const isTeamMode = data.gameMode === 'team';
 
   document.getElementById('room-mode-info').textContent = ROOM_MODES[data.gameMode] || '개인전';
+  document.getElementById('room-record-info').textContent = data.logMode==='memory'?'기억 모드':'기록 켬';
   document.getElementById('room-occupancy').textContent = pCount + ' / ' + roomCapacity(data) + '명';
   const startCount = startTileCountFor(data, Math.max(pCount, minimumPlayers(data.gameMode)));
   document.getElementById('room-tile-info').innerText = `시작 타일 ${startCount}장`;
@@ -3104,7 +3380,7 @@ for (const button of aiDialog.querySelectorAll('[data-ai]')) {
     if (!myAccountId || roomRef || duel || lobbyScreenEl.classList.contains('hidden')) return;
     const count = Number(aiDialog.querySelector('input[name="ai-count"]:checked').value);
     aiDialog.close();
-    startDuel(newDuel(button.dataset.ai,dealGame,legalSlotsFor,count));
+    startDuel(newDuel(button.dataset.ai,dealWithDice,legalSlotsFor,count,selectedLogMode('ai')));
   };
 }
 
@@ -3125,7 +3401,7 @@ function startDuel(match) {
   myPlayerId = 'human';
   isSpectator = isHost = isGameOverHandled = false;
   fxPrev = null;
-  logMode = 'beginner';
+  logMode = duel.logMode || 'beginner';
   resetLogTracking();
   setFeed('log',true);
   lobbyScreenEl.classList.add('hidden');
@@ -3152,24 +3428,24 @@ function paintDuel() {
 }
 
 function duelMove(who,action) {
-  if (!duel || !playMove(duel,who,action,legalSlotsFor)) return false;
+  if (!duel || diceScreen.active || !playMove(duel,who,action,legalSlotsFor)) return false;
   paintDuel();
   return true;
 }
 
 function scheduleBot() {
   clearTimeout(botTimer);
-  if (!duel || duel.isGameOver || document.hidden || confirmDialog.open) return;
+  if (!duel || duel.isGameOver || diceScreen.active || initialPlacementPending(duel) || document.hidden || confirmDialog.open) return;
   const match = duel;
-  const id = Object.keys(match.players)[match.turnIndex];
+  const id = (match.turnOrder || Object.keys(match.players))[match.turnIndex];
   if (!id || id === 'human') return;
   const bot = match.players[id];
   const watching = match.players.human.hand.every(t=>t.revealed);
-  const showResult = bot.turn?.hit || (!bot.turn && match.lastGuess?.right === false);
-  const delay = watching ? 550 : bot.unplacedPool.length ? 650 : showResult ? 2400 : 1100;
+  const afterMiss = !bot.turn && match.lastGuess?.right === false;
+  const delay = afterMiss ? MISS_DURATION : watching ? 550 : bot.unplacedPool.length ? 650 : bot.turn?.hit ? 2400 : 1100;
   botTimer = setTimeout(() => {
     if (document.hidden || confirmDialog.open || duel !== match || match.isGameOver ||
-        Object.keys(match.players)[match.turnIndex] !== id) return;
+        (match.turnOrder || Object.keys(match.players))[match.turnIndex] !== id) return;
     duelMove(id,botAction(botView(match,id),legalSlotsFor));
   },delay);
 }
@@ -3181,14 +3457,21 @@ function leaveDuel() {
 }
 
 function handleStartGame() {
-  withRoom((snapshot) => {
-    const data = snapshot.val();
-    // 두 번 누르면 패를 다시 섞어 덮어써서, 각자 이미 집어 든 타일과 판이 어긋난다
-    if (!data || data.gameState !== 'waiting' || data.hostId !== myPlayerId) return;
-    const reason = startBlockReason(data);
-    if (reason) return alert(reason);
-    update(roomRef, dealGame(data));
-  });
+  const origin = roomRef;
+  if (!origin) return;
+  let reason;
+  return runTransaction(origin,data=>{
+    reason = '';
+    if (roomRef!==origin || !data || data.gameState!=='waiting' || data.hostId!==myPlayerId) return;
+    reason = startBlockReason(data);
+    if (!reason) return {...data,...dealWithDice(data)};
+  },{applyLocally:false}).then(()=>{
+    if (roomRef===origin && reason) alert(reason);
+  }).catch(()=>{if (roomRef===origin) alert('게임을 시작하지 못했어요. 다시 시도해 주세요.');});
+}
+
+function dealWithDice(data) {
+  return beginDice(dealGame(data),presence.now());
 }
 
 // 같은 코드의 방을 다시 열어도 참조는 다르다. 퇴장 전 요청이 뒤늦게 끝나면 무시한다.
@@ -3253,6 +3536,7 @@ function dealGame(data) {
       roundId: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2),
       isGameOver: false,
       lastGuess: null,
+      roundGuesses: null,
       rematch: null,
       finishedRoundId: null,
       winningIds: null,
@@ -3296,7 +3580,7 @@ function initialPlacementPending(data) {
 function canAct(data) {
   const me = data?.players?.[myPlayerId];
   return !isSpectator && !isGameOverHandled && data?.gameState === 'playing' && !data.isGameOver &&
-    me && !me.left && Object.keys(data.players)[data.turnIndex] === myPlayerId &&
+    (!data.dice || data.turnOrder) && me && !me.left && (data.turnOrder || Object.keys(data.players))[data.turnIndex] === myPlayerId &&
     me.hand?.some(t => !t.revealed) && !me.unplacedPool?.length && !initialPlacementPending(data);
 }
 
@@ -3347,8 +3631,11 @@ function sortHandForDisplay(hand) {
 }
 
 function updateGameUI(data) {
+  bindNotebook(data);
+  if (data.dice && !data.isGameOver) roundResult.clear();
+  if (diceScreen.update(data,myPlayerId)) return;
   const players = data.players || {};
-  const playerIds = Object.keys(players);
+  const playerIds = data.turnOrder || Object.keys(players);
   const isTeamMode = data.gameMode === 'team';
   const myTeam = players[myPlayerId] ? players[myPlayerId].team : 'A';
 
@@ -3616,7 +3903,7 @@ function renderBoard3D(data, ctx) {
   if (!board3dReady) return;
 
   const players = data.players || {};
-  const ids = Object.keys(players);
+  const ids = data.turnOrder || Object.keys(players);
   if (!ids.length) return;
 
   // 내가 항상 아래쪽(0번 좌석)에 앉도록 순서를 돌린다. 관전자는 원래 순서 그대로.
@@ -3696,6 +3983,7 @@ const Sfx = (() => {
   const play = fn => { if (!enabled || !ctx) return; try { return fn(); } catch (e) {} };
   return {
     get enabled() { return enabled; },
+    dice: strength => play(()=>diceSound(ctx,strength)),
     result: outcome => play(() => playRoundChord(ctx,outcome)),
     toggle() { enabled = !enabled; try { localStorage.setItem('davinci_sfx', enabled ? 'on' : 'off'); } catch (e) {} return enabled; },
     unlock() { try { ac().resume(); } catch (e) {} },
@@ -3708,11 +3996,28 @@ const Sfx = (() => {
     myturn: () => play(() => { tone(587, 587, 0.12, 'triangle', 0.18); tone(784, 784, 0.12, 'triangle', 0.18, 0.1); tone(1175, 1175, 0.3, 'triangle', 0.18, 0.2); }),
   };
 })();
+const diceScreen = createDiceScreen({
+  clock:presence.now, sound:Sfx, toggle:()=>sfxSwitch.click(), exit:handleExitOrDestroyRoom,
+  submit(request) {
+    if (duel) {
+      const next=applyDice(duel,request);
+      if (next) {duel=next;paintDuel();}
+      return;
+    }
+    const target=roomRef;
+    if (!target) return;
+    return runTransaction(target,room=>target===roomRef ? applyDice(room,request) : undefined,{applyLocally:false});
+  },
+  resume(data) {
+    if (duel===data) paintDuel();
+    else if (data===lastRoomSnapshotData) updateGameUI(data);
+  }
+});
 const roundResult = createRoundResult({
   sound:Sfx.result,
   act(replay,id) {
     if (!duel) return forceReturnToWaitingRoom(replay,id);
-    if (replay) startDuel(newDuel(duel.level,dealGame,legalSlotsFor,Object.keys(duel.players).length));
+    if (replay) startDuel(newDuel(duel.level,dealWithDice,legalSlotsFor,Object.keys(duel.players).length,logMode));
     else leaveDuel();
   }
 });
@@ -3732,6 +4037,7 @@ function afterTableDelay(run, ms) {
   tableTimers.add(timer);
 }
 function clearTableFx() {
+  window.gameGuide?.match?.reset();
   for (const timer of tableTimers) clearTimeout(timer);
   tableTimers.clear();
   const wrap = document.getElementById('board3d-wrap');
@@ -3744,10 +4050,16 @@ function fxOverlay(el) {
   const wrap = document.getElementById('board3d-wrap');
   wrap.querySelectorAll('.fx-result, .fx-banner').forEach(old => old.remove());
   wrap.appendChild(el);
+  if (el.classList.contains('fx-result')) {
+    const align = () => { if (el.isConnected) window.gameGuide?.match?.position(); };
+    requestAnimationFrame(align);
+    // 연속 추리 버튼이 나타나며 원탁과 이름표의 위치가 달라진다.
+    afterTableDelay(align, 330);
+  }
   el.addEventListener('animationend', () => el.remove());
 }
 function fxTurnBanner(data) {
-  const pid = Object.keys(data.players || {})[data.turnIndex];
+  const pid = (data.turnOrder || Object.keys(data.players || {}))[data.turnIndex];
   if (!pid) return;
   const mine = !isSpectator && pid === myPlayerId;
   const b = document.createElement('div');
@@ -3771,21 +4083,31 @@ function fxGuessResult(g, data) {
   sub.textContent = `${g.target === myPlayerId && !isSpectator ? '내' : target.name + '의'} ${g.idx + 1}번째 타일`;
   txt.append(big, sub);
   box.append(chip, txt);
-  // 결과 뒤에 무슨 일이 이어지는지로 바꿔 보여준다
-  box.style.animationDuration = '3s';
   const mine = g.by === myPlayerId && !isSpectator;
+  // 오답의 위치와 지목한 숫자는 차례가 넘어갈 때까지 함께 읽을 수 있게 유지한다.
+  if (!g.right) {
+    big.textContent = (mine ? '나' : data.players[g.by]?.name || '상대') + ' · 오답';
+    const name = document.createElement('span');
+    name.textContent = g.target === myPlayerId && !isSpectator ? '내 패' : target.name;
+    sub.replaceChildren(name, ' · ' + (g.idx+1) + '번째 · ' + (g.color==='black'?'검은 ':'흰 ') + (g.num===-1?'조커':g.num));
+    box.style.animationDuration = MISS_DURATION+'ms';
+    fxOverlay(box);
+    Sfx.wrong();
+    return;
+  }
+  box.style.animationDuration = '3s';
   const who = mine ? '내가' : `${(data.players[g.by] || {}).name || '상대'} 님이`;
   afterTableDelay(() => {
     big.style.transition = sub.style.transition = 'opacity .25s';
     big.style.opacity = sub.style.opacity = 0;
     afterTableDelay(() => {
-      big.textContent = g.right ? '한 번 더!' : '차례 넘김';
-      sub.textContent = g.right ? (mine ? '계속 추리하거나 턴 넘기기' : `${who} 계속 추리하거나 넘김`) : `${who} 타일 한 장 공개`;
+      big.textContent = '한 번 더!';
+      sub.textContent = mine ? '계속 추리하거나 턴 넘기기' : `${who} 계속 추리하거나 넘김`;
       big.style.opacity = sub.style.opacity = 1;
     }, 250);
   }, 1100);
   fxOverlay(box);
-  g.right ? Sfx.right() : Sfx.wrong();
+  Sfx.right();
 }
 // 타일이 눕는 데 걸리는 시간 뒤에 '쿵' + 보드 흔들림
 function fxLanding() {
@@ -3797,6 +4119,7 @@ function fxLanding() {
 }
 
 // 스냅샷이 바뀔 때마다 무엇이 달라졌는지 보고 연출을 고른다. 모든 사람 화면에서 똑같이 일어난다.
+const MISS_DURATION = 3600;
 let fxPrev = null;
 function fxSummary(data) {
   const players = data.players || {};
@@ -3818,7 +4141,12 @@ function playTableFx(data) {
     clearTableFx();
     return;
   }
-  if (!prev || !prev.playing) { fxTurnBanner(data); return; }   // 판이 막 시작됐다
+  if (!prev || !prev.playing) {
+    window.gameGuide?.match?.reset();
+    window.gameGuide?.match?.update(data, myPlayerId, isSpectator, Sfx.enabled);
+    if (!data.dice || !initialPlacementPending(data)) fxTurnBanner(data);
+    return;
+  }   // 판이 막 시작됐다
 
   if (cur.deck < prev.deck) Sfx.draw();
   const ids = Object.keys(cur.hands);
@@ -3827,12 +4155,13 @@ function playTableFx(data) {
 
   const guessed = cur.guessAt && cur.guessAt !== prev.guessAt;
   if (guessed) fxGuessResult(data.lastGuess, data);
+  window.gameGuide?.match?.update(data, myPlayerId, isSpectator, Sfx.enabled);
   if (newlyRevealed) fxLanding();
   // 틀려서 차례가 넘어가면 결과창이 먼저 보이도록 차례 알림은 조금 늦춘다
   if (cur.turn !== prev.turn) {
     if (guessed) afterTableDelay(() => {
       if (fxPrev?.turn === cur.turn && fxPrev.guessAt === cur.guessAt && !fxPrev.over) fxTurnBanner(data);
-    }, 3000);
+    }, data.lastGuess.right ? 3000 : MISS_DURATION);
     else fxTurnBanner(data);
   }
 }
@@ -3852,7 +4181,7 @@ function renderTurnSteps(data) {
   const bar = document.getElementById('turn-steps');
   const status = document.getElementById('status-message');
   const players = data.players || {};
-  const pid = Object.keys(players)[data.turnIndex];
+  const pid = (data.turnOrder || Object.keys(players))[data.turnIndex];
   const p = players[pid];
   const me = !isSpectator ? players[myPlayerId] : null;
   const myDead = me && (me.hand || []).length > 0 && me.hand.every(t => t.revealed);
@@ -3932,7 +4261,7 @@ window.insertTileAt = function(insertIdx) {
   withRoom((snapshot) => {
     const data = snapshot.val();
     const myData = data?.players?.[myPlayerId];
-    if (data?.gameState !== 'playing' || data.isGameOver || myData?.left ||
+    if (data?.gameState !== 'playing' || data.isGameOver || myData?.left || (data.dice && !data.turnOrder) ||
         myData?.unplacedPool?.[0]?.id !== tile.id) return;
     let myHand = [...(myData.hand || [])];
     if (myHand.some(t => t.id === tile.id)) return;   // 연타로 두 번 들어온 것. 이미 놓였다
@@ -4050,6 +4379,7 @@ window.guessOtherTile = function(targetPlayerId, tileIdx) {
 }
 
 function openGuess(data,targetPlayerId,tileIdx) {
+  window.gameGuide?.match?.stop();
     if (!guessModal.classList.contains('hidden')) return;
     const target = guessTarget(data, targetPlayerId, tileIdx);
     if (!target) return;
@@ -4094,7 +4424,8 @@ function executeGuess(targetPlayerId, tileIdx, guessedNum) {
       updates[`players/${myPlayerId}/bestCorrectStreak`] = newBestStreak;
       updates[`players/${myPlayerId}/correctGuessCount`] = (myGuessData.correctGuessCount || 0) + 1;
       updates[`players/${myPlayerId}/turn/hit`] = true;
-      updates[`lastLog`] = logMsg;
+      updates.lastLog = data.logMode==='memory' ? null : logMsg;
+      if (data.logMode==='beginner') updates.roundGuesses=[...(data.roundGuesses||[]),logMsg];
       updates.lastGuess = { by: myPlayerId, target: targetPlayerId, idx: tileIdx, num: guessedNum, color: target.color, right: true, at: Date.now() };
 
       update(roomRef, updates).then(() => {
@@ -4131,7 +4462,8 @@ function executeGuess(targetPlayerId, tileIdx, guessedNum) {
       updates[`rooms/${currentRoomKey}/players/${myPlayerId}/turn`] = null;
       updates[`rooms/${currentRoomKey}/players/${myPlayerId}/wrongGuessCount`] = (myGuessData.wrongGuessCount || 0) + 1;
       updates[`rooms/${currentRoomKey}/turnIndex`] = nextTurnIndex;
-      updates[`rooms/${currentRoomKey}/lastLog`] = logMsg;
+      updates[`rooms/${currentRoomKey}/lastLog`] = data.logMode==='memory' ? null : logMsg;
+      if (data.logMode==='beginner') updates[`rooms/${currentRoomKey}/roundGuesses`]=[...(data.roundGuesses||[]),logMsg];
       updates[`rooms/${currentRoomKey}/lastGuess`] = { by: myPlayerId, target: targetPlayerId, idx: tileIdx, num: guessedNum, color: target.color, right: false, at: Date.now() };
       update(ref(db), updates);
     }
@@ -4393,12 +4725,12 @@ function forceReturnToWaitingRoom(replay,id) {
       players[pid] = {name:p.name || '?',isHost:pid===room.hostId,team:p.team || 'A',accountId:p.accountId || null};
     }
     const clean = {...room, players, gameState:'waiting', isGameOver:false, finishedRoundId:id,
-      roundId:null, rematch:null, lastGuess:null, winningIds:null, titleFacts:null, turnIndex:0,
+      roundId:null, dice:null, turnOrder:null, roundGuesses:null, rematch:null, lastGuess:null, winningIds:null, titleFacts:null, turnIndex:0,
       blackDeck:null, whiteDeck:null, initialDeckRemaining:null, chats:null, lastLog:'대기실로 돌아왔어요.'};
     if (!replay) return clean;
     message = startBlockReason(clean);
     if (message) return;
-    return {...clean,...dealGame(clean)};
+    return {...clean,...dealWithDice(clean)};
   },{applyLocally:false}).then(() => message);
 }
 </script>

@@ -237,3 +237,24 @@ for (const level of ['easy','normal','hard']) test(level+' 대국 복원·완주
     assert.ok(Object.values(r.players).every(p=>p.hand.every(t=>t.revealed)));
   }
 });
+
+test('AI 대전에서도 추리 방식에 따라 이번 판의 공개 추리만 복기한다', () => {
+  for(const mode of ['beginner','memory']) {
+    const r=newDuel('easy',dealGame,legalSlotsFor,2,mode);
+    r.blackDeck=[]; r.whiteDeck=[];
+    r.players.human.unplacedPool=[];
+    r.players.human.hand=[tile(2),tile(6)];
+    r.players.bot.hand=[tile(4),tile(7)];
+    assert.ok(playMove(r,'human',{type:'guess',idx:0,num:5},legalSlotsFor));
+    assert.equal(r.lastGuess.num,5);
+    assert.equal(r.lastGuess.right,false);
+    if(mode==='beginner') {
+      assert.deepEqual(r.roundGuesses,[r.lastLog]);
+      assert.match(r.lastLog,/5 · 실패/);
+    } else {
+      assert.equal(r.lastLog,null);
+      assert.equal(r.roundGuesses,null);
+    }
+    assert.equal(r.players.human.wrongGuessCount,1);
+  }
+});

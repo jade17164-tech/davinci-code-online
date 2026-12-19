@@ -84,6 +84,7 @@ button.onclick = async () => {
     find('#guide-skip').click();
     check(!find('.game-container').inert && find('#guide-stage').hidden &&
       saved.get('davinci_guide_guideQA') === 'skip','건너뛰면 선택을 기억하고 로비로 복귀');
+    check(find('#lobby-tour').hidden,'중간에 건너뛰면 로비 설명 생략');
     saved.clear();
     await openGame(html,false,true);
     await until(()=>find('#rules-modal').open,'첫 방문 질문 누락');
@@ -121,7 +122,18 @@ button.onclick = async () => {
     await step(6,'[data-slot="3"]');
     await step(7,'#guide-flat [data-target]');
     const key = n => find('#guide-guess button:nth-child('+(n+1)+')');
-    key(3).click();
+    // WebGL을 끈 이 경로에서는 대시의 대체 동작을 확인한다. 빠르게 연속 정답을
+    // 입력해도 직전 동작을 다시 세지 않도록 새 애니메이션만 비교한다.
+    const mascot = find('#guide-stage .guide-mascot');
+    const reduced = frame.contentWindow.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function answer(n, correct) {
+      const before = new Set(mascot.getAnimations());
+      key(n).click();
+      const started = mascot.getAnimations().filter(a => !before.has(a));
+      check(started.length === (correct && !reduced ? 1 : 0),
+        n + (correct ? ' 정답' : ' 오답') + (correct && !reduced ? '에서 대시가 한 번 뜀' : '에서 점프 없음'));
+    }
+    answer(3,false);
     check(voiceFile()==='missWhite.mp3','오답으로 공개된 흰 8 안내 음성');
     const exposed = () => find('#guide-flat > div:nth-child(4) .revealed.mark');
     const otherRevealed = () => frame.contentDocument.querySelectorAll('#guide-flat > div:nth-child(2) .revealed').length;
@@ -132,9 +144,11 @@ button.onclick = async () => {
     find('#guide-actions .primary').click();
     check(!exposed() && !find('#guide-guess').hidden,'다시 추리하면 공개 전 상태로 복구');
     check(key(3).disabled && !key(4).disabled,'틀린 숫자를 제외하고 다시 도전');
-    key(4).click();
+    answer(4,true);
     await step(8,'#guide-actions .primary');
     check(voiceFile()==='opponent.mp3','상대 차례 안내 음성');
+    await hear('memory.mp3');
+    check(find('#guide-line').textContent.includes('메모'),'초보자 기록과 개인 메모 안내 음성');
     await step(9,'#guide-flat [data-color="black"]');
     await step(10,'[data-slot="2"]');
     await step(11,'#guide-flat [data-target]');
@@ -150,7 +164,7 @@ button.onclick = async () => {
     key(0).click();
     find('#guide-actions .primary').click();
     check(key(0).disabled && key(4).disabled && !key(5).disabled, '반복 오답 후에도 틀린 선택지 기억');
-    key(5).click();
+    answer(5,true);
     check(voiceFile()==='risk.mp3','연속 추리 선택지 설명 음성');
     check(otherRevealed() === 3 && find('#guide-actions .primary').textContent === '계속 추리','정답 뒤 계속 추리 또는 턴 넘기기 선택');
     function continueTwice(remaining) {
@@ -167,18 +181,45 @@ button.onclick = async () => {
     }
     continueTwice(2);
     find('#guide-flat [data-target]').click();
-    key(7).click();
+    answer(7,false);
     check(exposed()?.textContent === '6' && otherRevealed() === 3,'연속 추리 실패 시 새로 뽑지 않고 같은 검은 6 공개');
     find('#guide-actions .primary').click();
-    key(9).click();
+    answer(9,true);
     continueTwice(1);
     check(voiceFile()==='scene17.mp3' && find('#guide-line').textContent.includes('11로 확정'),'조커를 제외하고 11을 추리하는 설명');
     find('#guide-flat [data-target]').click();
-    key(11).click();
+    answer(11,true);
     check(voiceFile()==='win.mp3','승리 안내 음성');
     check(find('#guide-stage').classList.contains('complete') && otherRevealed() === 5,'상대의 모든 타일이 공개되면 승리');
-    find('#guide-actions button').click();
-    check(find('#guide-step').textContent.includes('1 / 11'),'처음부터 다시 보기');
+    check(find('#guide-actions button').textContent==='다시 하기','처음부터 다시 보기 선택지');
+    find('#guide-actions .primary').click();
+    await hear('lobby1.mp3');
+    const tourText = () => [...find('#tour-line').children].filter(w => w.style.opacity === '1').map(w=>w.textContent).join('');
+    if (!frame.contentWindow.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      await until(()=>tourText().startsWith('방 만들기에서'),'음성에 맞춘 첫 구절 누락');
+      check(!tourText().includes('확장'),'첫 구절에서 뒷문장을 미리 보여 주지 않음');
+      await until(()=>tourText().includes('기본'),'인원 설명 자막 누락');
+      check(audio.currentTime>2 && !tourText().includes('확장'),'녹음의 실제 재생 시간에 따라 다음 어절 표시');
+    }
+    check(!find('#lobby-tour').hidden && find('#btn-open-create').classList.contains('tour-focus') &&
+      find('#guide-stage').hidden && !find('.game-container').inert,'완료하면 로비의 방 만들기를 직접 안내');
+    for(const [i,topic] of ['2:2 팀전','시작 타일','기록과 메모','친구와 함께','AI 대전'].entries()){
+      find('#tour-next').click();
+      await hear('lobby'+(i+2)+'.mp3');
+      check(find('#tour-topic').textContent===topic && frame.contentDocument.querySelectorAll('.tour-focus').length===1,topic+' 자막과 음성');
+    }
+    find('#tour-next').click();
+    await until(()=>find('#lobby-tour').hidden,'로비 안내 종료 실패');
+    check(!find('.tour-focus') && audio.paused,'안내가 끝나면 강조와 음성 해제');
+    find('#open-rules-lobby').click();
+    find('#guide-actions button:nth-child(2)').click();
+    find('#tour-voice').click();
+    find('#tour-next').click();
+    check(audio.muted && audio.paused,'로비 설명 음소거 유지');
+    check(!find('#tour-line span') && find('#tour-line').textContent.endsWith('이겨요.'),'음소거 시 자막 전체 즉시 표시');
+    find('#tour-voice').click();
+    find('#practice-lobby').click();
+    check(find('#lobby-tour').hidden && find('#guide-step').textContent.includes('1 / 11'),'튜토리얼을 다시 시작하면 로비 안내 중지');
     find('#close-rules-btn').click();
     const guide = frame.contentWindow.gameGuide;
     const hint = () => frame.contentDocument.createElement('div');

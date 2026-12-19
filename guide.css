@@ -238,3 +238,66 @@ html:has(#rules-modal[open],#guide-stage:not([hidden])) { overflow:hidden }
 @media (max-width:355px) {
   #guide-stage .guide-mascot { width:78px }
 }
+
+/* 로비 위의 짧은 안내. 실제 방 설정을 열거나 변경하지 않는다. */
+#lobby-tour[hidden] { display:none }
+#lobby-tour {
+  position:relative; z-index:1; margin:8px auto 0; flex:none;
+  width:min(100%,496px); display:flex; align-items:flex-end;
+  color:#f7fffa; text-align:left; word-break:keep-all;
+}
+#tour-dash {
+  flex:0 0 30%; position:relative; aspect-ratio:1; margin:0 -2% 6px -1%;
+}
+#tour-dash img { display:block; width:100% }
+#tour-dash.dash-ready img { visibility:hidden }
+.tour-bubble {
+  position:relative; flex:1; min-width:0; padding:14px 16px 4px;
+  background:linear-gradient(130deg,#124e44,#062d2a 85%); border:1px solid #ceaf6c;
+  border-radius:22px 22px 22px 6px; box-shadow:0 12px 32px #00171499;
+}
+.tour-bubble::before {
+  content:""; position:absolute; bottom:33px; left:-7px; width:12px; height:12px;
+  border:solid #ceaf6c; border-width:0 0 1px 1px; transform:rotate(45deg); background:#0f443d;
+}
+#tour-topic { font-size:17px; color:#ffdb88; font-weight:800 }
+#tour-step { float:right; color:#b1d7c9; font-size:12px; font-variant-numeric:tabular-nums; line-height:23px }
+#tour-line { margin:6px 0 5px; line-height:1.48; color:#fffdf2; font-size:15px; font-weight:500; min-height:4.44em }
+.tour-actions { display:flex; align-items:center; justify-content:space-between; border-top:1px solid #edfffa26 }
+#lobby-tour button {
+  font-size:13px; padding:0; color:#d0e5de; background:none; border:none; box-shadow:none;
+  min-width:44px; width:auto; height:44px; pointer-events:auto; font-weight:600;
+}
+#lobby-tour #tour-next { color:#ffdb88; font-size:15px; font-weight:800 }
+#lobby-tour #tour-next::after { content:' ›'; font-size:18px }
+#lobby-tour.leaving button { pointer-events:none }
+#lobby-screen button.tour-focus { outline:2px solid #ffdf91; outline-offset:3px; box-shadow:0 0 18px #ffcc556b }
+@media (max-width:359px) {
+  #tour-dash { flex-basis:27% }
+  .tour-bubble { padding:11px 12px 2px }
+  #tour-line { font-size:14px }
+}
+#lobby-screen:has(#lobby-tour:not([hidden])) .room-list-empty { display:none }
+@media (max-height:620px) and (orientation:portrait) {
+  #lobby-screen:has(#lobby-tour:not([hidden])) .lb-hero { height:clamp(94px,24dvh,140px) }
+  #lobby-screen:has(#lobby-tour:not([hidden])) .room-stage { width:min(49%,25dvh) }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  #lobby-screen:has(#lobby-tour:not([hidden])) { position:relative }
+  #lobby-screen:has(#lobby-tour:not([hidden])) .lb-hero { align-self:start; height:calc(100% - 152px) }
+  #lobby-screen:has(#lobby-tour:not([hidden])) .room-stage { width:min(45%,35dvh) }
+  #lobby-screen:has(#lobby-tour:not([hidden])) .lb-brand { display:block }
+  #lobby-screen:has(#lobby-tour:not([hidden])) #practice-lobby { display:none }
+  #lobby-tour { position:absolute; left:8px; width:45%; bottom:7px }
+  #tour-dash { flex-basis:26% }
+  .tour-bubble { padding:9px 12px 0 }
+  #tour-line { font-size:14px; line-height:1.4; min-height:4.2em }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #tour-dash { animation:dash-arrive .48s cubic-bezier(.18,.92,.34,1.14) both }
+  .tour-bubble { animation:dash-bubble .3s .12s ease-out both }
+  #lobby-tour.leaving { animation:dash-away .32s ease-in both }
+  @keyframes dash-arrive { from { transform:translateX(-65vw) rotate(-18deg) } }
+  @keyframes dash-bubble { from { opacity:0; transform:translate(-6px,10px) scale(.96) } }
+  @keyframes dash-away { to { transform:translateY(115%); opacity:0 } }
+}

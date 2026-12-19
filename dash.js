@@ -10,12 +10,30 @@ window.createDash = function(player) {
   let samples, lastSrc, table, root, up, target;
   let distance = 0, direction = .65, waveAmount = 0;
   let hitArea, helloUntil = 0, onLogin = false;
-  let surpriseAt = -Infinity, sweat, gasp;
-  let result, frown;
+  let surpriseAt = -Infinity, correctAt = -Infinity, sweat, gasp;
+  let result, frown, reaction, glasses;
   const resultSeconds = 1.8;
   const confetti = [];
   const clamp = n => Math.max(0,Math.min(1,n));
   const sin = Math.sin;
+
+  // 결과와 튜토리얼의 대시가 같은 준비·도약·착지·윙크 동작을 쓴다.
+  function arc(t, start, end) {
+    const u = clamp((t-start)/(end-start));
+    return 4*u*(1-u);
+  }
+  function ease(t, a, b) {
+    const u = clamp((t-a)/(b-a));
+    return u*u*(3-2*u);
+  }
+  function victoryMotion(t) {
+    return {
+      crouch:.15*arc(t,0,.18) + .18*arc(t,.76,1.02),
+      jump:arc(t,.18,.76),
+      cheer:ease(t,.10,.45),
+      wink:ease(t,1.06,1.15)-ease(t,1.35,1.48)
+    };
+  }
 
   // 미리 녹음한 대사에서 1/30초마다 소리 크기를 구한다. 재생 환경의 볼륨은 바꾸지 않는다.
   async function readVoice() {
@@ -84,10 +102,13 @@ window.createDash = function(player) {
     const walk = still ? 0 : speed/2.6;
     const beat = distance*4.1;
     const intro = step === 1 && player.currentTime<2.55;
-    const jumpTime = step === 9 ? player.currentTime-2.42 : -1;
-    const lift = still ? 0 : 4*clamp(jumpTime/.64)*(1-clamp(jumpTime/.64));
+    // 다음 안내까지 1.3초인 일반 정답은 짧게, 마지막 한 장은 승리 속도 그대로.
+    const age = (time - correctAt) * (step === 9 ? 1 : 1.5);
+    const victory = !still && age < resultSeconds ? victoryMotion(age) : null;
+    if (victory) victory.cheer *= 1 - ease(age,1.44,resultSeconds);
+    const lift = victory?.jump || 0;
     root.position.x = -4.51 + .16*sin(root.position.z) + .044*walk*sin(beat);
-    root.position.y = 2.64*root.scale.y+.57*lift;
+    root.position.y = 2.64*root.scale.y + .96*lift;
     const source = project(root.position);
     if (hitArea) {
       const height = Math.abs(project(root.position.clone().addScaledVector(up,1)).y-source.y);
@@ -102,10 +123,10 @@ window.createDash = function(player) {
       const angle = Math.max(.1,Math.min(2.3,Math.atan2(dy,dx)+Math.PI/2));
       direction += (angle-direction)*(1-Math.exp(-dt*8));
     }
-    const greet = intro || step === 0 || lift > .1 || time < helloUntil;
+    const greet = intro || step === 0 || time < helloUntil;
     waveAmount += ((greet ? 1 : 0)-waveAmount)*(1-Math.exp(-dt*9));
-    pose(still ? 0 : dt, lift, waveAmount, walk, beat);
-    const burst = time < helloUntil ? 1-(helloUntil-time)/1.16 : jumpTime/.95;
+    pose(still ? 0 : dt, victory, waveAmount, walk, beat);
+    const burst = time < helloUntil ? 1-(helloUntil-time)/1.16 : (age-.18)/.95;
     confetti.forEach((star,i) => {
       star.visible = !still && burst>0 && burst<1;
       if (!star.visible) return;
@@ -116,7 +137,8 @@ window.createDash = function(player) {
     });
   }
 
-  function pose(dt, lift = 0, wave = 0, walking = 0, beat = 0) {
+  function pose(dt, victory = null, wave = 0, walking = 0, beat = 0) {
+    const lift = victory?.jump || 0;
     time += dt;
     const t = time;
     const talking = !player.paused && !player.ended;
@@ -195,7 +217,7 @@ window.createDash = function(player) {
     Hand.position.y = -.46 + .072*sin(t*3.4) + .18*gesture + .095*nod;
     Hand.position.x = 1.51 + .052*sin(t*2.6);
     if (table) {
-      const indicate = step && step !== 6 && !lift;
+      const indicate = step && step !== 6;
       const point = indicate ? direction : .32;
       Hand.rotation.z = .04 - point + .065*sin(t*3.7);
       Hand.position.y = -.24+.32*Math.cos(point)+lift*.41;
@@ -212,34 +234,39 @@ window.createDash = function(player) {
       Hand.position.y += .65*startled;
       LookL.position.x = LookR.position.x = .085;
     }
-    limbs(t,lift,Math.max(wave,startled),walking*.34*Math.cos(beat),walking,beat);
     Finger.rotation.z = .065*sin(t*4.2);
     Spark.rotation.z = .28*sin(t*3.2)+nod*1.57;
     Spark.scale.setScalar(.72+.14*sin(t*4.1)+.27*gesture+.27*nod);
+    if (victory) {
+      const {crouch, wink, cheer} = victory;
+      wave = Math.max(wave,cheer);
+      Body.position.y -= crouch;
+      Body.rotation.y -= .37*lift;
+      Body.rotation.z += .09*wink;
+      BrowL.position.y += .08*lift;
+      BrowR.position.y += .11*lift-.08*wink;
+      EyeL.scale.y += .16*cheer;
+      EyeR.scale.y = Math.max(.08, EyeR.scale.y+.16*cheer-.99*wink);
+      Mouth.scale.y += .74*cheer+.28*lift;
+      Hand.rotation.z += (-.24+.14*wink-Hand.rotation.z)*cheer;
+      Hand.position.y += (.1+.41*lift-crouch-Hand.position.y)*cheer;
+      Spark.rotation.z += Math.PI*cheer;
+    }
+    limbs(t,lift,Math.max(wave,startled),walking*.34*Math.cos(beat),walking,beat);
   }
 
   // 결과 동작은 첫 프레임부터 다시 계산해도 같은 자세가 나온다. 건너뛰면 마지막 자세만 그린다.
   function resultPose(t, won) {
     const {Body, Mouth, Hand, Spark, Finger, BrowL, BrowR, LookL, LookR, EyeL, EyeR} = parts;
-    const ease = (a,b) => {
-      const u = clamp((t-a)/(b-a));
-      return u*u*(3-2*u);
-    };
-    const arc = (a,b) => {
-      const u = clamp((t-a)/(b-a));
-      return 4*u*(1-u);
-    };
     gasp.visible = sweat.visible = false;
     frown.visible = !won;
+    frown.scale.y = 1.35;
     Spark.visible = Finger.visible = Mouth.visible = won;
     LookL.scale.set(1,1,1);
     LookR.scale.copy(LookL.scale);
     if (won) {
       // 살짝 웅크렸다 점프하고, 착지한 뒤에는 한쪽 눈을 찡긋하며 인사한다.
-      const crouch = .15*arc(0,.18) + .18*arc(.76,1.02);
-      const jump = arc(.18,.76);
-      const cheer = ease(.10,.45);
-      const wink = ease(1.06,1.15)-ease(1.35,1.48);
+      const {crouch, jump, cheer, wink} = victoryMotion(t);
       root.position.y = .48*jump;
       Body.position.y = -.04-crouch;
       Body.rotation.set(-.04-.06*jump,.22-.37*jump,.1-.24*jump+.09*wink);
@@ -255,14 +282,14 @@ window.createDash = function(player) {
       Hand.position.set(1.52,-.46+.56*cheer-crouch,.37);
       Finger.rotation.z = 0;
       Spark.rotation.z = Math.PI*cheer+.45*wink;
-      Spark.scale.setScalar(.3+.67*cheer+.32*arc(.85,1.30));
+      Spark.scale.setScalar(.3+.67*cheer+.32*arc(t,.85,1.30));
       limbs(t,jump,cheer,0,0,0);
     } else {
       // 짧은 한숨에 맞춰 손과 시선을 내렸다가 천천히 고개를 든다.
-      const sigh = ease(.02,.70);
-      const recover = ease(.90,1.76);
+      const sigh = ease(t,.02,.70);
+      const recover = ease(t,.90,1.76);
       const dip = sigh-.68*recover;
-      const blink = ease(.36,.51)-ease(.72,.94);
+      const blink = ease(t,.36,.51)-ease(t,.72,.94);
       root.position.y = 0;
       Body.position.y = -.06-.17*dip;
       Body.rotation.set(.07+.25*dip,.2-.38*dip,-.035-.095*sigh);
@@ -279,6 +306,120 @@ window.createDash = function(player) {
     }
   }
 
+  function dashQuietPose() {
+    // 눈을 감았을 때도 작은 모바일 화면에서 웃는 눈이 또렷하게 보이도록 한다.
+    if (parts.smileEyes) parts.smileEyes.forEach(eye => { eye.visible = false; });
+    if (player.dataset.line !== 'quiet') return;
+    const t = reduced.matches ? 2.9 : player.dataset.silentAt ?
+      (performance.now() - Number(player.dataset.silentAt)) / 1000 : player.currentTime;
+    const {Body, BrowL, BrowR, Mouth, EyeL, EyeR, LookL, LookR, Hand, Finger, Spark} = parts;
+    const ask = arc(t, .32, 1.23);
+    const laugh = arc(t, 1.23, 1.47) + .85 * arc(t, 1.47, 1.73);
+    const lift = ease(t, 1.76, 2.56);
+    const hush = ease(t, 2.43, 2.78);
+    const wink = ease(t, 2.46, 2.63) - ease(t, 3.04, 3.17);
+    if (!parts.smileEyes) {
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(-.307,0,0), new THREE.Vector3(0,.248,0), new THREE.Vector3(.307,0,0));
+      const arcMesh = new THREE.TubeGeometry(curve, 20, .043, 8, false);
+      const ivory = new THREE.MeshBasicMaterial({color:0xffefc6});
+      parts.smileEyes = [EyeL, EyeR].map(eye => {
+        const closed = new THREE.Mesh(arcMesh, ivory);
+        closed.position.set(eye.position.x, eye.position.y - .055, .407);
+        Body.add(closed);
+        return closed;
+      });
+    }
+    Body.position.y += .10 * laugh;
+    Body.rotation.z += .17 * ask - .07 * laugh - .23 * lift;
+    Body.rotation.x -= .12 * laugh;
+    Body.rotation.y *= 1 - .79 * lift;
+    BrowL.position.y += .16 * ask + .11 * laugh + .05 * hush;
+    BrowR.position.y += .06 * ask - .09 * wink;
+    EyeL.scale.y = Math.max(.08, EyeL.scale.y + .28 * ask - .9 * laugh + .21 * lift);
+    EyeR.scale.y = Math.max(.075, EyeR.scale.y + .24 * ask - .9 * laugh - wink);
+    const happy = ease(t, 1.24, 1.35) - ease(t, 1.60, 1.75);
+    for (const [i, eye] of [EyeL, EyeR].entries()) {
+      const amount = Math.max(happy, i === 1 ? wink : 0);
+      const closed = parts.smileEyes[i];
+      closed.visible = amount > .35;
+      closed.scale.y = amount;
+      if (closed.visible) eye.scale.y = .001;
+    }
+    LookL.position.x = .05 * (1 - lift);
+    LookR.position.x = -.035;
+    Mouth.scale.y = (Mouth.scale.y + .72 * laugh) * (1 - .32 * hush);
+    Mouth.scale.x += .12 * laugh - .19 * hush;
+    Spark.scale.multiplyScalar(1 - ease(t, 1.75, 2.06));
+    Finger.rotation.z *= 1 - lift;
+
+    // 검지 끝보다 조금 아래가 입술의 중앙을 지나게 한다. 이동 중 장갑은 타일 앞을 지난다.
+    Body.updateMatrix();
+    const lip = new THREE.Vector3(0, -.28, .38).applyMatrix4(Body.matrix);
+    const wrist = new THREE.Vector3(lip.x - .022, lip.y - .84, lip.z + .34);
+    Hand.position.lerp(wrist, lift);
+    Hand.position.y += .11 * laugh - .14 * Math.sin(lift * Math.PI);
+    Hand.position.z = .36 + .38 * ease(t, 1.76, 2.02) + .12 * Math.sin(lift * Math.PI);
+    Hand.rotation.z += (.096 - Hand.rotation.z) * lift;
+    Hand.rotation.x = -.065 * lift;
+    Hand.rotation.y *= 1 - lift;
+    const shoulder = new THREE.Vector3(.88, -.15, 0).applyMatrix4(Body.matrix);
+    const elbow = new THREE.Vector3(1.45 - .46 * lift, Hand.position.y * .48 - .48 - .32 * lift, .1 + .55 * lift);
+    segment(parts.ArmR, shoulder, elbow);
+    segment(parts.ForearmR, elbow, Hand.position);
+  }
+
+  function addGlasses() {
+    const rig = new THREE.Group();
+    parts.Body.add(rig);
+    const frame = new THREE.MeshPhongMaterial({color:0xffc33d, specular:0xfff7cb, shininess:28});
+    const lens = new THREE.MeshBasicMaterial({color:0x00bfff, transparent:true, opacity:.24});
+    const shine = new THREE.MeshBasicMaterial({color:0xe4fbff});
+    function piece(geo,mat,x,y,z) {
+      const mesh = new THREE.Mesh(geo,mat);
+      mesh.position.set(x,y,z);
+      rig.add(mesh);
+      return mesh;
+    }
+    for (const side of [1,-1]) {
+      piece(new THREE.TorusGeometry(.376,.055,12,40),frame,side*.437,.312,.511);
+      piece(new THREE.CircleGeometry(.37,36),lens,side*.437,.312,.50);
+      piece(new THREE.BoxGeometry(.27,.11,.12),frame,side*.92,.325,.49);
+      piece(new THREE.TorusGeometry(.29,.019,6,15,.69),shine,side*.437,.31,.53).rotation.z=1.76;
+    }
+    piece(new THREE.BoxGeometry(.215,.08,.12),frame,0,.348,.51);
+    return rig;
+  }
+  function resetReaction() {
+    if (!reaction) return;
+    reaction = null;
+    if (glasses) glasses.visible = false;
+    parts.smileEyes?.forEach(eye => { eye.visible = false; });
+    if (!frown) return;
+    frown.visible = false;
+    root.position.y = 0;
+    parts.Hand.position.z = .36;
+    parts.Finger.visible = parts.Spark.visible = parts.Mouth.visible = true;
+  }
+  function matchPose(now, dt) {
+    const {line, motion, start} = reaction;
+    const elapsed = reduced.matches ? resultSeconds : (now-start)/1000;
+    if (line === 'glasses' || line === 'punch') {
+      glasses ||= addGlasses();
+      glasses.visible = true;
+    }
+    if (line === 'quiet' || motion === 'watch') {
+      pose(dt);
+      if (line === 'quiet') dashQuietPose();
+      return;
+    }
+    resultPose(elapsed, motion === 'win');
+    if (reduced.matches || player.paused || player.ended) return;
+    const level = samples?.[Math.floor(player.currentTime*30)] || 0;
+    if (motion === 'win') parts.Mouth.scale.y = .66 + level;
+    else frown.scale.y = 1.35 + level*.62;
+  }
+
   function render(now) {
     frame = 0;
     if (table || !host?.isConnected || !host.clientWidth || document.hidden || frozen) return;
@@ -290,10 +431,12 @@ window.createDash = function(player) {
           Math.min(resultSeconds, Math.max(0,(now-result.start)/1000));
         resultPose(t,result.won);
         result.complete = t >= resultSeconds;
+      } else if (reaction) {
+        matchPose(now, reduced.matches ? 0 : Math.min((now-last)/1000,.08));
       } else if (!reduced.matches || !last) {
         const dt = reduced.matches ? 0 : Math.min((now-last)/1000,.08);
-        const greeting = onLogin ? (reduced.matches ? .8 : clamp((helloUntil-time)*3)) : 0;
-        pose(dt, 0, greeting);
+        const greeting = (onLogin || host.id === 'tour-dash') ? (reduced.matches ? .8 : clamp((helloUntil-time)*3)) : 0;
+        pose(dt, null, greeting);
       }
       renderer.render(world,camera);
       if (result) {
@@ -398,6 +541,7 @@ window.createDash = function(player) {
     if (hitArea) hitArea.hidden = true;
     hitArea = null;
     helloUntil = 0;
+    correctAt = -Infinity;
     confetti.forEach(star => { star.visible=false; });
     table = null;
     host.classList.remove('on-table');
@@ -410,16 +554,84 @@ window.createDash = function(player) {
 
   document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
   reduced.addEventListener?.('change',start);
+  // 어절을 미리 배치해 줄바꿈과 말풍선 크기를 유지한다. 시점은 각 음원의 발화 시작(ms)이다.
+  let caption;
+  function finishCaption() {
+    if (!caption) return;
+    cancelAnimationFrame(caption.frame);
+    for (const word of caption.words) word.style.opacity = '1';
+    caption = null;
+  }
+  function revealWords() {
+    if (!caption) return;
+    cancelAnimationFrame(caption.frame);
+    if (player.muted || reduced.matches || player.ended || player.error) return finishCaption();
+    if (player.paused) return;
+    // 짧은 페이드의 중간이 단어의 첫 소리에 오도록 한다. 버퍼링 동안에는 진행하지 않는다.
+    const now = player.currentTime * 1000 + 45;
+    while (caption.starts[caption.index] <= now) {
+      const word = caption.words[caption.index++];
+      word.style.opacity = '1';
+      word.animate([{opacity:0}, {opacity:1}], {duration:95, easing:'ease-out'});
+    }
+    if (caption.index === caption.words.length) caption = null;
+    else caption.frame = requestAnimationFrame(revealWords);
+  }
+  function showCaption(el, text, starts) {
+    finishCaption();
+    const parts = text.split(' ');
+    if (!starts || starts.length !== parts.length || player.muted || reduced.matches) {
+      el.textContent = text;
+      return;
+    }
+    const words = parts.map((part,i) => {
+      const word = document.createElement('span');
+      word.textContent = (i ? ' ' : '') + part;
+      word.style.opacity = '0';
+      return word;
+    });
+    el.replaceChildren(...words);
+    caption = {words, starts, index:0};
+    if (player.readyState >= 2) revealWords();
+  }
+  player.addEventListener('playing', revealWords);
+  player.addEventListener('ended', finishCaption);
+  player.addEventListener('error', finishCaption);
+  player.addEventListener('volumechange', () => { if (player.muted) finishCaption(); });
+
   const dash = {
+    showCaption, finishCaption,
+    react(target, motion, line) {
+      dash.show(target, line === 'tight' ? 6 : 4);
+      reaction = {motion, line, start:performance.now()};
+      last = 0;
+    },
+    stopReaction() {
+      if (!reaction) return;
+      resetReaction();
+      dash.pause(true);
+    },
     leave,
     surprise() { if (!reduced.matches) surpriseAt = time; },
+    celebrate() {
+      if (reduced.matches || frozen) return;
+      if (table) {
+        helloUntil = 0;
+        correctAt = time;
+      } else {
+        host?.animate?.([{transform:'none'}, {transform:'translateY(-12%)'}, {transform:'none'}],
+          {duration:560, easing:'ease-in-out'});
+      }
+    },
     wave() {
-      if ((table || onLogin) && !frozen && !reduced.matches) helloUntil = time + (onLogin ? 1.7 : 1.16);
+      if ((table || onLogin || host?.id === 'tour-dash') && !frozen && !reduced.matches) helloUntil = time + (onLogin ? 1.7 : 1.16);
     },
     aim(pos) { target = pos; },
     show(target, number = 0, nextTable = null, button = null) {
+      resetReaction();
       result?.dispose();
       surpriseAt = -Infinity;
+      correctAt = -Infinity;
       step = number;
       if (!target) return;
       if (table !== nextTable) leave();

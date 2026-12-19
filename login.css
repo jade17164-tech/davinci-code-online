@@ -1,4 +1,4 @@
-/* 로그인에서만 쓰는 다이얼과 타일. 계정 입력창은 기존 lb-sheet를 유지한다. */
+/* 시작 화면의 다이얼과 타일 */
 body:has(#auth-screen:not(.hidden)) {
   padding:0; background:radial-gradient(ellipse at 50% 31%,#094539,#00191b 72%);
 }
@@ -127,4 +127,127 @@ body:has(#auth-screen:not(.hidden)) {
 }
 @media (prefers-reduced-motion:reduce) {
   #auth-dash:active, #auth-secret:active { transform:none }
+}
+
+/* 계정 창과 첫 닉네임 설정 */
+:is(#auth-sheet,#nickname-setup-screen) {
+  --gold-action:#ffdb91; --jade:#87edc9; --muted:#accfc3;
+  --glass:#001f1dcc; --edge:1px solid #aedfce47;
+  color:#fff8e8; font:500 16px/1.45 system-ui,sans-serif; letter-spacing:-.35px;
+  color-scheme:dark; overscroll-behavior:contain; scroll-padding:18px;
+}
+#auth-dim.open { background:#00100fcc; -webkit-backdrop-filter:blur(5px); backdrop-filter:blur(5px) }
+#auth-screen #auth-sheet {
+  --available:var(--view-height,100dvh);
+  top:calc(var(--view-top,0px) + var(--available)); bottom:auto;
+  transform:translate(-50%,0); visibility:hidden;
+  max-height:calc(var(--available) - 8px); padding:18px 22px max(26px,env(safe-area-inset-bottom));
+  border:var(--edge); border-bottom:0; border-radius:28px 28px 0 0;
+  background:radial-gradient(ellipse 88% 55% at 10% 0%,#175849,transparent),#07352f;
+  box-shadow:0 -14px 64px #0004,inset 0 1px #ffffff0d; transition:transform .22s ease-out;
+}
+#auth-screen #auth-sheet.open { transform:translate(-50%,-100%); visibility:visible }
+.account-header,#auth-tabs,.account-input,.account-field label { display:flex; align-items:center }
+.account-header { justify-content:space-between; border-bottom:1px solid #c2ead326; margin-bottom:20px }
+#auth-tabs { gap:24px }
+#auth-tabs button,.input-icon,#btn-setup-cancel {
+  min-width:44px; min-height:44px; margin:0; padding:0;
+  background:none; box-shadow:none; border:0; text-shadow:none; color:var(--muted); font:inherit;
+}
+#auth-tabs button { position:relative; font-size:20px; font-weight:700; padding:8px 1px 16px }
+#auth-tabs [aria-pressed="true"] { color:var(--gold-action) }
+#auth-tabs [aria-pressed="true"]::after {
+  content:""; position:absolute; inset:auto 0 -1px; height:3px; background:currentColor; border-radius:4px;
+}
+.input-icon { display:grid; place-items:center; border-radius:12px }
+#auth-close { margin:-6px -9px 0 0 }
+.input-icon:hover,.input-icon:active { color:white; background:#fff1 }
+#password-view[aria-pressed="false"] .slash { display:none }
+.account-field { margin-top:15px; min-width:0; text-align:left }
+.account-field label { margin:0 1px 7px; justify-content:space-between; font-size:14px; font-weight:650; color:#e7f5ee }
+.account-field small { font:600 13px system-ui; font-variant-numeric:tabular-nums; color:var(--muted) }
+.account-input { gap:10px; min-height:54px; padding:0 5px 0 14px; background:var(--glass); border:var(--edge); border-radius:15px; color:var(--muted) }
+.account-input .room-icon { width:21px; height:21px; stroke-width:1.7 }
+.account-input input {
+  flex:1; width:100%; min-width:0; height:48px; margin:0; padding:0; text-align:left; color:#fffbed;
+  background:transparent; border:0; border-radius:0; box-shadow:none; font:550 16px system-ui,sans-serif;
+  caret-color:var(--gold-action); -webkit-user-select:text; user-select:text;
+}
+.account-input input::placeholder { color:#93b3ac; font-weight:450; opacity:1 }
+.account-input:focus-within { border-color:var(--jade); box-shadow:0 0 0 3px #73edc31a }
+.account-input:has([aria-invalid="true"]) { border-color:#ffaf99 }
+.account-field .over,.nickname-error { color:#ffbfa8 }
+.nickname-error { display:block; font-size:14px; margin-top:6px; text-align:left; overflow-wrap:anywhere }
+.nickname-error:empty { display:none }
+#auth-face .room-face { width:30px; border-width:1px }
+#auth-face { margin-inline:-5px -1px }
+[data-suggest] { color:var(--gold-action) }
+.account-action {
+  width:100%; min-height:54px; margin:22px 0 3px; padding:10px; border-radius:16px; border:0;
+  font:750 17px system-ui,sans-serif; color:#352307; text-shadow:none;
+  background:linear-gradient(165deg,#ffe7af,var(--gold-action) 65%,#f7bd61);
+  box-shadow:inset 0 1px #fff5d2,0 3px #a56d2f,0 8px 18px #001d1847;
+}
+.account-action:enabled:active { transform:translateY(2px); box-shadow:0 1px #a56d2f }
+body:has(#nickname-setup-screen:not(.hidden)) { padding:0; background:#031c1b }
+.game-container:has(#nickname-setup-screen:not(.hidden)) > h1 { display:none }
+#nickname-setup-screen {
+  position:fixed; inset:var(--view-top,0px) 0 auto; height:var(--view-height,100dvh); overflow:auto;
+  display:flex; flex-direction:column; align-items:center;
+  background:radial-gradient(ellipse 88% 60% at 50% 29%,#135b4e 0%,#073a34 46%,transparent 90%),#021d1e;
+  padding:max(16px,env(safe-area-inset-top)) 22px max(18px,env(safe-area-inset-bottom));
+}
+.nickname-portrait {
+  flex:none; position:relative; display:grid; place-items:center; margin-top:auto;
+  width:min(67vw,34dvh,262px); aspect-ratio:1; background:url(icons/lobby-dial.svg) center/contain no-repeat;
+}
+.nickname-portrait::before,.nickname-portrait::after { content:"✦"; position:absolute; color:#ffe299; font-size:24px; text-shadow:0 0 10px #ffe088 }
+.nickname-portrait::before { top:14%; right:15% }
+.nickname-portrait::after { bottom:20%; left:9%; font-size:17px }
+#setup-face { width:48% }
+#setup-face .room-face { width:100%; border:3px solid #ffdf91; box-shadow:inset 0 1px 9px #fff6,0 0 0 5px #ffdb8d26,0 10px 36px #001710aa }
+.nickname-form { width:min(100%,360px); margin:12px auto auto }
+#nickname-title { margin:0; color:#fff0c7; font-size:27px; letter-spacing:-1px }
+#nickname-help { margin:8px 0 26px; font-size:15px; color:#d1e8de }
+#btn-setup-cancel { margin-top:13px; font-size:14px }
+#nickname-setup-screen button:focus-visible { outline:2px solid var(--jade); outline-offset:2px }
+@media (min-width:740px) and (min-height:501px) {
+  #auth-screen #auth-sheet,#auth-screen #auth-sheet.open {
+    top:calc(var(--view-top,0px) + var(--available) / 2); transform:translate(-50%,-50%);
+    width:min(430px,94vw); padding:24px 30px 32px; border:var(--edge); border-radius:28px;
+  }
+  #nickname-setup-screen { background:radial-gradient(ellipse 540px 530px at center 29%,#146053,#063a35 50%,#021d1e) }
+}
+@media(max-height:620px) {
+  .account-field { margin-top:9px }
+  #auth-screen #auth-sheet { padding-block:10px 16px }
+  .account-header { margin-bottom:10px }
+  .account-action { margin-top:13px; min-height:48px }
+  .account-field label { margin-bottom:3px }
+  .account-input { min-height:46px }
+  .account-input input { height:44px }
+  .nickname-portrait { width:min(37vw,25dvh) }
+  #nickname-help { margin:4px 0 14px }
+}
+@media(orientation:landscape) and (max-height:500px) {
+  #auth-screen #auth-sheet { width:min(96%,640px); padding:8px 18px 16px }
+  #auth-sheet { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:14px; align-items:start }
+  .account-header,#auth-message { grid-column:1/-1; margin-bottom:0 }
+  #auth-sheet .account-action { margin-top:32px; min-height:46px }
+  #auth-sheet:has(#auth-nickname-field.hidden) .account-action { grid-column:1/-1; margin-top:16px }
+  #nickname-setup-screen { flex-direction:row; gap:6vw; justify-content:center; padding-block:12px }
+  .nickname-portrait { margin:0; width:min(32vw,60dvh) }
+  .nickname-form { margin-block:auto; margin-inline:0; width:min(48vw,340px) }
+  #btn-setup-cancel { margin-top:4px }
+}
+/* iOS의 화면 키보드는 미디어 쿼리의 높이를 줄이지 않을 수 있다. */
+#nickname-setup-screen.compact-account .nickname-portrait { width:min(24vw,24dvh); max-width:92px }
+#nickname-setup-screen.compact-account #nickname-help { margin:4px auto 10px }
+#auth-screen #auth-sheet.compact-account { padding-block:8px 14px }
+.compact-account .account-header { margin-bottom:4px }
+.compact-account .account-field { margin-top:8px }
+.compact-account .account-input { min-height:46px }
+.compact-account .account-input input { height:44px }
+@media(prefers-reduced-motion:reduce) {
+  #auth-screen #auth-sheet,#auth-dim { transition:none }
 }

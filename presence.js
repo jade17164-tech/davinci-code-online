@@ -156,6 +156,7 @@ export function createPresence({db, ref, onValue, onDisconnect, push, set, serve
   window.addEventListener('pageshow',resume);
   document.addEventListener('visibilitychange',resume);
   return {
+    now,
     sync(all) {
       rooms = all;
       if (!Object.keys(all).length) { clearTimeout(timer); scheduledAt = Infinity; }

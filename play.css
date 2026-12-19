@@ -67,6 +67,40 @@ body.ai-game.in-game.board3d #feed [data-feed="chat"] { display:none }
 #feed #log-history .log-entry { font-size:14px }
 #feed #log-history:empty::before { content:"아직 추리 기록이 없어요."; display:block; padding:12px; color:#b9d8cc; font:500 14px system-ui; text-align:center }
 #feed #chat-badge { top:0; right:0 }
+#feed.memory [data-feed="log"],#feed.memory #log-history,#feed.writing #log-history { display:none!important }
+#feed #round-notes { padding:5px 8px 9px; font:600 13px/1.45 system-ui,sans-serif; color:#ffdf94 }
+#round-notes small { float:right; font-size:12px; font-weight:500; color:#b9d7ce }
+#note-pad {
+  display:block; width:100%; box-sizing:border-box; resize:none; height:clamp(92px,21dvh,170px);
+  margin-top:7px; padding:11px 12px; border:1px solid #83bea958; border-radius:12px;
+  color:#fff9e9; background:#022722; font:500 16px/1.5 system-ui,sans-serif; text-align:left;
+  box-shadow:none; text-shadow:none; letter-spacing:normal; overscroll-behavior:contain;
+}
+#note-pad:focus { outline:2px solid #94e4c6; outline-offset:-1px }
+#note-pad::placeholder { color:#96bfb3 }
+#board3d-wrap .fx-result.wrong .fx-chip.no::after { height:3px; opacity:.88 }
+#board3d-wrap .fx-result.wrong .big { font-size:clamp(17px,4.7vw,21px); overflow:hidden; text-overflow:ellipsis }
+#board3d-wrap .fx-result.wrong { animation-name:miss-result }
+#board3d-wrap .fx-result.wrong .sub { display:flex; gap:.35em; white-space:nowrap; font-size:clamp(13px,3.5vw,15px) }
+#board3d-wrap .fx-result.wrong .sub span { overflow:hidden; text-overflow:ellipsis; min-width:0 }
+@media (max-width:760px) and (orientation:portrait) {
+  #board3d-wrap .fx-result { padding-block:8px }
+  #board3d-wrap .fx-result.compact-result { padding:4px 10px; gap:10px; border-radius:13px }
+  #board3d-wrap .fx-result.compact-result .big { font-size:16px }
+  #board3d-wrap .fx-result.compact-result .sub { margin-top:1px; font-size:13px }
+  #board3d-wrap .fx-result.compact-result .fx-chip { width:36px; height:42px; font-size:24px }
+  #board3d-wrap .fx-result .fx-chip { height:51px; width:43px; font-size:28px }
+}
+@keyframes miss-result {
+  0% { transform:translate(-50%,-50%) scale(.94); opacity:0 }
+  5%,92% { transform:translate(-50%,-50%); opacity:1 }
+  100% { transform:translate(-50%,-50%); opacity:0 }
+}
+@media(max-width:459px) {
+  body.in-game.board3d #feed.folded .feed-tabs button svg { display:none }
+  body.in-game.board3d #feed.folded .feed-tabs button { padding-inline:5px; font-size:13px }
+  body.in-game.board3d #feed .feed-tabs { gap:1px }
+}
 #board-shade { position:fixed; inset:var(--bar-end) 0 0; z-index:26; background:#00161059 }
 body.in-game.board3d #game-options,body.in-game.board3d #b3d-sb { display:none }
 body.in-game.board3d #game-options { position:fixed; width:198px }
@@ -240,4 +274,37 @@ body.in-game.board3d #end-turn-btn { background:#ffda88 !important; color:#38290
   position:fixed; z-index:40; left:50%; transform:translateX(-50%); pointer-events:none;
   border-radius:18px; top:max(20vh,env(safe-area-inset-top)); padding:6px 14px; margin:0;
   max-width:92vw; width:max-content; font-size:13px; overflow-wrap:anywhere;
+}
+
+/* 해설은 원탁과 조작부의 빈 공간에만 잠시 나타난다. */
+#match-toggle span { margin-left:auto; color:#ffdd92; font-weight:750 }
+#match-reaction { display:none; pointer-events:none }
+body.in-game.board3d #match-reaction:not([hidden]) {
+  --actor:90px;
+  display:flex; align-items:center; justify-content:center;
+  position:fixed; z-index:8; top:var(--y); left:50%; transform:translateX(-50%);
+  width:max-content; max-width:calc(100% - 20px); color:#fff4d9; gap:6px;
+}
+#match-actor { position:relative; width:var(--actor); height:var(--actor); flex:none }
+#match-actor img { position:absolute; inset:8%; width:84%; height:84%; object-fit:contain }
+#match-actor.dash-ready img { visibility:hidden }
+#match-words:not(:empty) {
+  font:680 15px/1.45 system-ui,sans-serif; word-break:keep-all; text-align:left;
+  letter-spacing:-.03em; max-width:226px; padding:9px 14px; text-wrap:balance;
+  border-radius:6px 18px 18px 18px; background:#06322dfa; border:1px solid #eaca7f66;
+  box-shadow:0 4px 12px #001b1645;
+}
+body.in-game.board3d #match-reaction[data-dock=slim] {
+  --actor:46px; top:var(--bar-end); background:#073a33; width:100%; max-width:100%;
+}
+[data-dock=slim] #match-words:not(:empty) { padding:0 3px; border:0; background:none; box-shadow:none; max-width:none; font-size:13px }
+body.in-game.board3d #match-reaction[data-dock=side] {
+  --actor:clamp(66px,10vw,105px);
+  top:calc(var(--bar-end) + 12px); left:max(10px,env(safe-area-inset-left)); transform:none;
+  width:clamp(110px,20vw,230px); flex-direction:column; gap:2px;
+}
+[data-dock=side] #match-words:not(:empty) { border-radius:16px; text-align:center; font-size:clamp(12px,1.55vw,15px); padding:7px 9px }
+@media (prefers-reduced-motion:no-preference) {
+  #match-reaction:not([hidden]) #match-actor { animation:match-in .18s ease-out both }
+  @keyframes match-in { from { opacity:0; transform:translateY(6px) } }
 }

@@ -99,6 +99,7 @@
     opponent: '이번엔 상대가 검은 타일을 뽑았어요.',
     position: '어디에 끼웠는지 기억해 둬요. 자리도 단서예요.',
     ask: '상대가 내 조커를 가리키며 물어요. “검은 5인가요?”',
+    memory: '초보자 모드에선 기록을 다시 볼 수 있어요. 기억 모드에선 직접 메모해 보세요!',
     wrong: '조커였죠! 틀린 상대는 방금 뽑은 검은 7을 공개하고 차례를 넘겨요.',
     six: '검은 6이 나왔어요!',
     same: '잘했어요! 검은 6을 흰 6 앞에 놓았어요.',
@@ -162,6 +163,7 @@
     player.src = 'audio/dash/' + file + '.mp3';
     player.play().catch(error => {
       if (playback !== request || error.name === 'AbortError') return;
+      dash?.finishCaption();
       voice.textContent = '음성 다시 시도';
       if (stage.hidden) lastCoachStep = null;
     });
@@ -181,7 +183,100 @@
     return el;
   }
 
+  // 튜토리얼을 끝낸 사람에게만 보여 준다. 로비 버튼은 설명 중에도 그대로 쓸 수 있다.
+  const lobby = id('lobby-screen');
+  const tour = id('lobby-tour');
+  const tips = [
+    ['btn-open-create', '개인전', '방 만들기에서 골라요. 2~4명은 기본, 5~6명은 확장 개인전이에요!', 5800, [0,220,960,1640,2210,2670,4110,4580]],
+    ['btn-open-create', '2:2 팀전', '넷이서 두 명씩 한 팀! 상대 팀의 패를 먼저 다 밝히면 이겨요.', 4500, [0,460,635,965,1170,1870,2130,2350,2530,2770,2880,3310]],
+    ['btn-open-create', '시작 타일', '3~5장 중에서 골라요. 자동은 4명까지 4장, 5명부터 3장이에요.', 5500, [0,965,1400,2100,2450,3060,3610,4200]],
+    ['btn-open-create', '기록과 메모', '초보자 모드는 지난 추리를 다시 볼 수 있어요. 기억 모드에선 직접 쓴 메모만 보여요.', 5300, [0,390,820,1080,1390,1620,1760,1860,2600,2870,3280,3570,3820,4250]],
+    ['btn-open-join', '친구와 함께', '친구가 준 코드는 여기에 입력해요. 관전으로 참가하면 구경도 할 수 있어요.', 4700, [0,370,550,890,1210,2070,2540,3050,3420,3570,3710]],
+    ['open-ai', 'AI 대전', '혼자 연습할 땐 AI 대전! 인원과 난이도를 고르면 돼요. 그럼 원탁에서 봐요!', 5900, [0,300,750,1110,1450,2210,2610,3110,3550,4080,4340,4910]],
+  ];
+  let tourIndex = -1, tourTimer, tourTarget, pendingTour = false;
+  function stopTour(animate = false) {
+    if (tourIndex < 0) return;
+    clearTimeout(tourTimer);
+    tourIndex = -1;
+    dash?.finishCaption();
+    tourTarget?.classList.remove('tour-focus');
+    player.pause();
+    soundPlaying = null;
+    if (tour.contains(document.activeElement)) tourTarget?.focus({preventScroll:true});
+    if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      tour.classList.add('leaving');
+      tourTimer = setTimeout(() => { tour.hidden = true; }, 340);
+    } else tour.hidden = true;
+  }
+
+  function showTip(index) {
+    clearTimeout(tourTimer);
+    if (index >= tips.length) return stopTour(true);
+    tourIndex = index;
+    const [target, heading, message, duration, starts] = tips[index];
+    tourTarget?.classList.remove('tour-focus');
+    tourTarget = id(target);
+    tourTarget.classList.add('tour-focus');
+    id('tour-step').textContent = (index + 1) + ' / ' + tips.length;
+    id('tour-topic').textContent = heading;
+    id('tour-next').textContent = index === tips.length - 1 ? '완료' : '다음';
+    id('tour-voice').textContent = player.muted ? '음성 켜기' : '음성 끄기';
+    dash?.show(id('tour-dash'), 4);
+    if (index === 0 || index === tips.length - 1) dash?.wave();
+    speak('lobby' + (index + 1));
+    if (dash) dash.showCaption(id('tour-line'), message, starts);
+    else id('tour-line').textContent = message;
+    // 소리가 늦게 시작하면 끝까지 기다리되, 재생이 불가능해도 자막은 진행한다.
+    const limit = performance.now() + duration + 4500;
+    function advanceTip() {
+      if (!player.muted && !player.paused && !player.ended && performance.now() < limit) {
+        tourTimer = setTimeout(advanceTip, 150);
+      } else showTip(index + 1);
+    }
+    // 음성 재생이 시작되지 않는 WebKit에서도 다음 장면까지 빈 말풍선이 남지 않게 한다.
+    const opening = id('tour-line').firstElementChild;
+    if (opening) opening.style.opacity = '1';
+    tourTimer = setTimeout(() => {
+      if (!player.muted && (player.currentTime < .04 || player.paused || player.error)) {
+        player.pause();
+        dash?.finishCaption();
+      }
+      tourTimer = setTimeout(advanceTip, duration - 750);
+    }, 750);
+  }
+
+  function startTour() {
+    if (!lobby || lobby.classList.contains('hidden') || !stage.hidden || dialog.open ||
+        document.querySelector('dialog[open], .lb-sheet.open')) return;
+    clearTimeout(tourTimer);
+    tour.classList.remove('leaving');
+    tour.hidden = false;
+    showTip(0);
+  }
+  id('tour-next').onclick = () => showTip(tourIndex + 1);
+  id('tour-skip').onclick = () => stopTour(true);
+  id('tour-voice').onclick = () => {
+    player.muted = !player.muted;
+    save('davinci_dash_mute', player.muted ? 'yes' : 'no');
+    if (player.muted) {
+      player.pause();
+      dash?.finishCaption();
+      id('tour-voice').textContent = '음성 켜기';
+    } else showTip(tourIndex);
+  };
+  document.addEventListener('click', e => {
+    if (tourIndex >= 0 && !tour.contains(e.target)) stopTour();
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (tourIndex >= 0 && e.key === 'Escape') stopTour();
+  });
+  new MutationObserver(() => {
+    if (lobby.classList.contains('hidden')) stopTour();
+  }).observe(lobby, {attributes:true, attributeFilter:['class']});
+
   function close() {
+    stopTour();
     cancelAnimationFrame(frame);
     player.pause();
     current = -1;
@@ -215,6 +310,7 @@
   });
 
   function show(heading, message, label) {
+    match?.stop();
     player.pause();
     title.textContent = heading;
     line.textContent = message;
@@ -371,6 +467,8 @@
     }
     selectNumber(false, true);
     accept();
+    // 마지막 정답은 accept가 완료 장면을 먼저 연다. 음성과 관계없이 한 번만 축하한다.
+    dash?.celebrate();
   }
 
   function choose(pick) {
@@ -484,6 +582,7 @@
         if (cue === 2) highlight('seven', '상대도 순서에 맞게 놓아요');
         if (cue === 3) highlight('joker', '상대　“검은 5인가요?”');
         if (cue === 4) highlight('seven', '오답!　상대의 검은 7 공개');
+        if (cue === 5) highlight('joker', '기록은 초보자만 · 메모는 모두');
       }
     }
     if (reached(4)) {
@@ -549,11 +648,11 @@
     if (!cue) {
       if (elapsed >= 8000 && !reminder && !speakingNow) help();
     } else if (clip() === 15) {
-      if (!speakingNow && elapsed >= [0,1050,1250,2300,2500][cue]) {
-        if (cue === 4) return play(current + 1);
+      if (!speakingNow && elapsed >= [0,1050,1250,2300,3000,3700][cue]) {
+        if (cue === 5) return play(current + 1);
         elapsed = 0;
         cue++;
-        say({2:'position',3:'ask',4:'wrong'}[cue]);
+        say({2:'position',3:'ask',4:'wrong',5:'memory'}[cue]);
         deal();
       }
     } else if (cue !== MISSED && clip() !== 6 && clip() !== 16 && !speakingNow &&
@@ -565,6 +664,13 @@
   }
 
   document.addEventListener('visibilitychange', () => {
+    if (tourIndex >= 0) {
+      if (document.hidden) {
+        clearTimeout(tourTimer);
+        player.pause();
+      } else showTip(tourIndex);
+      return;
+    }
     if (document.hidden) {
       resumeAudio = current >= 0 && !player.paused;
       player.pause();
@@ -626,17 +732,23 @@
     progress.style.setProperty('--done', 1);
     actions.replaceChildren();
     button('다시 하기', () => play());
-    button('돌아가기', close, 'primary').focus({preventScroll:true});
+    button('돌아가기', () => {
+      pendingTour = !id('auth-screen').classList.contains('hidden');
+      close();
+      if (!pendingTour) startTour();
+    }, 'primary').focus({preventScroll:true});
   }
 
   function summary() {
     show('게임 방법', '내 패를 지키면서 상대의 숨은 타일을 모두 맞히면 이겨요.', '한눈에 보는 규칙');
     scene.innerHTML = `<ol>
+      <li><b>순서</b> 주사위 눈이 작은 사람부터 시작해요. 동점인 사람만 다시 굴려요.</li>
       <li><b>시작</b> 검정과 흰색에 각각 0~11과 조커가 한 장씩 있어요. 첫 장은 자동으로 놓이고 나머지는 + 자리를 골라요.</li>
       <li><b>배치</b> 작은 수부터 놓아요. 같은 수는 검은색 먼저, 조커(−)는 어디든 놓아요.</li>
       <li><b>내 차례</b> 한 장 뽑아 +에 놓고 상대의 숨은 패를 한 번 이상 맞혀 봐요.</li>
       <li><b>정답</b> 맞힌 상대 타일을 눕혀요. 새로 뽑지 않고 더 추리하거나 내 패를 숨긴 채 턴을 넘겨요.</li>
       <li><b>오답</b> 뽑은 타일을 공개하고 차례가 끝나요. 더미가 비면 내 숨은 패 중 맨 오른쪽을 공개해요.</li>
+      <li><b>기록과 메모</b> 초보자 모드에선 지난 추리를 다시 볼 수 있어요. 두 모드 모두 내 메모는 이번 판에서 나만 볼 수 있어요.</li>
     </ol>`;
     button('닫기', close);
     if (document.body.classList.contains('in-game') || !id('game-screen').classList.contains('hidden')) {
@@ -653,7 +765,12 @@
         if (coaching && hint) coach(hint, Number(hint.dataset.dash));
         if (!coaching) document.querySelector('.dash-coach')?.remove();
       }, 'primary');
-    } else button('튜토리얼', () => play(), 'primary');
+    } else {
+      if (!lobby.classList.contains('hidden')) {
+        button('로비 안내', () => { close(); startTour(); });
+      }
+      button('튜토리얼', () => play(), 'primary');
+    }
   }
 
   document.querySelectorAll('[id^="open-rules-"]').forEach(el => el.addEventListener('click', summary));
@@ -676,6 +793,10 @@
     beforeLogin = null;
     const preference = choice || read(key);
     coaching = preference === 'learn';
+    if (pendingTour) {
+      pendingTour = false;
+      if (!resuming) startTour();
+    }
     if (resuming || preference || dialog.open) return;
     show('다빈치 코드를 해보셨나요?', '저는 조커 탐정 대시예요. 첫 타일부터 직접 놓고 상대 패를 맞혀 볼까요? 막히면 제가 도와드릴게요!', '첫 방문');
     button('아니요, 처음이에요', () => {
@@ -702,7 +823,7 @@
   }
   function quiet() {
     lastCoachStep = null;
-    if (stage.hidden) player.pause();
+    if (stage.hidden && !match?.active) player.pause();
   }
   function endRound() {
     if (!coaching) return;
@@ -710,5 +831,24 @@
     quiet();
     save(welcomeKey,'done');
   }
-  window.gameGuide = {welcome, close, coach, endRound, quiet};
+  function dice(target, cue, audible) {
+    if (dialog.open || !stage.hidden) return;
+    player.pause();
+    dash?.show(target, cue==='ready'?9:4);
+    if (!audible || player.muted) return;
+    player.src='audio/dice-'+cue+'.mp3';
+    player.play().catch(()=>{});
+  }
+  function stopDice() {
+    if (!dialog.open && stage.hidden) {
+      player.pause();
+      dash?.pause(true);
+    }
+  }
+  const match = dash && id('match-reaction') && window.createMatchDash?.({
+    dash, player,
+    blocked: () => coaching || dialog.open || !stage.hidden || !!document.querySelector('dialog[open]') ||
+      !id('guess-modal').classList.contains('hidden')
+  });
+  window.gameGuide = {welcome, close, coach, endRound, quiet, dice, stopDice, match};
 })();

@@ -4,7 +4,7 @@ const pick = (items, random) => items[Math.floor(random() * items.length)];
 const rank = t => t.num * 2 + Number(t.color === 'white');
 const numbers = Array.from({length:13}, (_,i) => i-1);
 
-export function newDuel(level, dealGame, slots, count=2) {
+export function newDuel(level, dealGame, slots, count=2, logMode='beginner') {
   if (!Object.hasOwn(levels,level)) throw new Error('알 수 없는 난이도');
   if (![2,3,4].includes(count)) throw new Error('AI 대전은 나를 포함해 2~4명이에요.');
   const players = {human:{name:'나'}};
@@ -12,7 +12,7 @@ export function newDuel(level, dealGame, slots, count=2) {
   for (let i=1; i<count; i++) {
     players[i===1?'bot':'bot'+i] = {name:count===2 ? levels[level]+' AI' : names[i-1]};
   }
-  const setup = {gameMode:'classic', tileSetting:'auto', level, players};
+  const setup = {gameMode:'classic', tileSetting:'auto', level, players, logMode};
   const room = {...setup, ...dealGame(setup), lastLog:'시작 타일을 순서대로 놓아 주세요.'};
   for (const [id,bot] of Object.entries(room.players)) {
     if (id==='human') continue;
@@ -135,8 +135,11 @@ export function botAction(view,slots,random=Math.random) {
 
 // 본인과 봇이 같은 검사와 결과 처리를 거친다. 선택을 마친 뒤에만 실제 패와 비교한다.
 export function playMove(room,who,action,slots) {
-  const seats=Object.keys(room.players);
-  if (room.isGameOver || !who || who!==seats[room.turnIndex]) return false;
+  const seats=room.turnOrder || Object.keys(room.players);
+  if (room.isGameOver || !who || !room.players[who] || (room.dice && !room.turnOrder)) return false;
+  // 봇이 선이어도 사용자가 시작 패를 놓기 전에는 추리를 시작하지 않는다.
+  const placing=room.turnOrder && seats.some(id=>room.players[id].unplacedPool.length && !room.players[id].turn);
+  if (placing ? action.type!=='place' || !room.players[who].unplacedPool.length : who!==seats[room.turnIndex]) return false;
   const me=room.players[who];
   const alive=id=>room.players[id].hand.some(t=>!t.revealed);
   if (!alive(who)) return false;
@@ -177,7 +180,8 @@ export function playMove(room,who,action,slots) {
   if (type!=='guess' || !Number.isInteger(idx) || !target || target.revealed || !numbers.includes(num)) return false;
   const right=target.num===num;
   room.lastGuess={by:who,target:other,idx,num,color:target.color,right,at:Date.now()};
-  room.lastLog=me.name+' → '+opponent.name+' '+(idx+1)+'번째 타일 · '+(num===-1?'조커':num)+' · '+(right?'정답':'실패');
+  room.lastLog=room.logMode==='memory' ? null : me.name+' → '+opponent.name+' '+(idx+1)+'번째 타일 · '+(num===-1?'조커':num)+' · '+(right?'정답':'실패');
+  if (room.logMode==='beginner') (room.roundGuesses??=[]).push(room.lastLog);
   if (right) {
     me.correctGuessCount = (me.correctGuessCount || 0) + 1;
     me.correctStreak = (me.correctStreak || 0) + 1;

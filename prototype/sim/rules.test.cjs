@@ -13,6 +13,7 @@ function section(from, to) {
   return html.slice(start, end);
 }
 const rules = [
+  fs.readFileSync(path.join(__dirname, '../../dice-order.js'),'utf8').replaceAll('export ',''),
   section('function handleStartGame()', 'function updateGameUI('),
   section('window.insertTileAt =', '</script>')
 ].join('\n');
@@ -62,7 +63,7 @@ function setup(n = 2, tileSetting = 'auto', gameMode = n >= 5 ? 'expanded' : 'cl
   const room = {gameState:'playing', roundId:'round-1', hostId:'p0', turnIndex:0, gameMode, tileSetting, players};
   const alerts = [];
   const ctx = {
-    room, alerts, duel:null, roomRef:'rooms/test', currentRoomKey:'test', myPlayerId:'p0', myNickname:'P0',
+    room, alerts, presence:{now:Date.now}, duel:null, roomRef:'rooms/test', currentRoomKey:'test', myPlayerId:'p0', myNickname:'P0',
     isHost:true, isSpectator:false, isGameOverHandled:false, hasDrawnThisTurn:false,
     lastRoomSnapshotData:room, isGuest:false, myAccountId:'u0', myStatsApplied:false,
     hasGuessedSuccessThisTurn:false, pendingPlacementTile:null, lastDrawnTileId:null,
@@ -177,6 +178,28 @@ test('화면에서 고른 패와 실제 공개한 패가 일치', async () => {
   await tick();
   assert.equal(g.room.players.p1.hand[1].revealed,true);
 });
+test('온라인에서 주사위 결과 순서대로 차례를 넘기고 한 바퀴 돌면 선으로 돌아간다', async () => {
+  const g=setup(6);
+  const order=['p4','p2','p1','p5','p0','p3'];
+  g.room.dice={step:2};
+  assert.ok(!g.canAct(g.room));
+  g.room.turnOrder=order;
+  for (let i=0;i<6;i++) {
+    g.myPlayerId=order[i];
+    assert.equal(g.canAct(g.room),true);
+    g.room.players[order[i]].turn={hit:true};
+    g.handlePassTurn();
+    await tick();
+    assert.equal(g.room.turnIndex,(i+1)%6);
+    assert.equal(g.canAct(g.room),false);
+  }
+  g.myPlayerId='p4';
+  g.executeGuess('p1',0,5);
+  await tick();
+  assert.equal(g.room.turnIndex,1);
+  g.myPlayerId='p2';
+  assert.equal(g.canAct(g.room),true);
+});
 test('이미 턴을 넘긴 뒤 다시 눌러도 다음 사람을 건너뛰지 않음', async () => {
   const g = setup(3);
   g.room.players.p0.turn = {hit:true};
@@ -255,11 +278,11 @@ test('팀전에서 상대 팀 마지막 타일을 맞히면 아군 모두 승리
 });
 test('다음 판을 시작하면 이전 판의 정답·승리·칭호 기록 초기화', async () => {
   const g = setup(4,'auto','team');
-  Object.assign(g.room, {gameState:'waiting',lastGuess:{at:10},winningIds:['p0'],titleFacts:{p0:{}}});
+  Object.assign(g.room, {gameState:'waiting',lastGuess:{at:10},roundGuesses:['이전 판'],winningIds:['p0'],titleFacts:{p0:{}}});
   g.handleStartGame();
   await tick();
   assert.equal(g.room.gameState,'playing');
-  for (const key of ['lastGuess','winningIds','titleFacts']) assert.equal(g.room[key],null);
+  for (const key of ['lastGuess','roundGuesses','winningIds','titleFacts']) assert.equal(g.room[key],null);
   assert.ok(g.room.roundId && g.room.roundId !== 'round-1');
   assert.equal(g.getRoundResult(g.room),null);
 });
@@ -426,3 +449,35 @@ test('한 명만 남았을 때 재시작 차단, 복귀하면 나간 사람과 �
   assert.equal(g.room.roundId,null);
   assert.equal(g.room.winningIds,null);
 });
+
+for (const logMode of ['beginner','memory']) {
+  test(logMode+' 온라인 정답과 오답은 한 번만 연출하고 선택한 방식으로만 복기한다', async () => {
+    for (const num of [1,4]) {
+      const g = setup();
+      g.room.logMode=logMode;
+      // 마지막 추리에서 별도 승리 메시지가 lastLog를 덮어쓰지 않도록 패를 더 둔다.
+      g.room.players.p0.hand.push(tile(6));
+      g.room.players.p1.hand.push(tile(7));
+      g.executeGuess('p1',0,num);
+      await tick();
+      assert.equal(g.room.lastGuess.num,num);
+      assert.equal(g.room.lastGuess.right,num===1);
+      if (logMode==='memory') {
+        assert.equal(g.room.lastLog,null);
+        assert.equal(g.room.roundGuesses,undefined);
+      } else {
+        assert.equal(g.room.roundGuesses.length,1);
+        assert.equal(g.room.roundGuesses[0],g.room.lastLog);
+        assert.ok(g.room.lastLog.includes('['+num+']'));
+      }
+    }
+  });
+  test(logMode+' 재접속 및 중복 수신 시 추리 내역 복구 범위 유지', () => {
+    const ctx={logMode,lastSeenLog:null,restoredGuesses:0,logHistoryList:[],renderLogHistory(){},
+      showLogModal(){assert.fail('추리를 중복 안내함')}};
+    vm.runInNewContext(section('function resetLogTracking()', 'function renderLogHistory()'),ctx);
+    const roundGuesses=['첫 추리','두 번째','두 번째'];
+    for(const count of [2,2,3,3]) ctx.handleLogUpdate(roundGuesses[count-1],{roundGuesses:roundGuesses.slice(0,count)});
+    assert.deepEqual(ctx.logHistoryList,logMode==='memory'?[]:roundGuesses);
+  });
+}
