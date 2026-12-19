@@ -647,7 +647,7 @@ body.in-lobby .game-container { max-width: 440px; }
   .lb-sheet .lb-grab { display: none; }
 }
 </style>
-<link rel="stylesheet" href="guide.css?v=tour1">
+<link rel="stylesheet" href="guide.css?v=guide3">
 <link rel="stylesheet" href="login.css?v=profile1">
 <link rel="stylesheet" href="rooms.css?v=memory2">
 <link rel="stylesheet" href="desktop.css?v=lounge1" media="(min-width:960px) and (min-height:501px)">
@@ -784,7 +784,7 @@ body.in-lobby .game-container { max-width: 440px; }
       </div>
       <div class="room-stage">
         <div class="room-dial"></div>
-        <div class="room-trio"><span>4</span><button class="room-mystery" data-number="5" aria-label="숨은 숫자 보기" aria-pressed="false">?</button><span>6</span></div>
+        <div class="room-trio"><span>4</span><button id="lobby-secret" class="room-mystery" data-number="5" aria-label="숨은 숫자 보기" aria-pressed="false">?</button><span>6</span></div>
       </div>
     </div>
     <div class="lb-menu">
@@ -822,11 +822,13 @@ body.in-lobby .game-container { max-width: 440px; }
         <div class="tour-bubble">
           <div aria-live="polite" aria-atomic="true">
             <strong id="tour-topic"></strong><span id="tour-step"></span>
+            <div id="tour-tools" aria-hidden="true" hidden></div>
             <p id="tour-line"></p>
           </div>
           <div class="tour-actions">
             <button id="tour-voice" type="button">음성 끄기</button>
             <button id="tour-skip" type="button">건너뛰기</button>
+            <button id="tour-prev" type="button" hidden>이전</button>
             <button id="tour-next" type="button">다음</button>
           </div>
         </div>
@@ -1162,6 +1164,10 @@ body.in-lobby .game-container { max-width: 440px; }
     <button type="button" id="dash-hello" title="대시에게 인사하기" aria-label="대시에게 인사하기" hidden></button>
     <div id="guide-pointer" aria-hidden="true"></div>
     <div id="guide-flat" hidden></div>
+    <section id="guide-tools" aria-label="게임 도구 연습" hidden>
+      <div role="group" aria-label="기록, 메모, 채팅"></div>
+      <p aria-live="polite"></p>
+    </section>
   </div>
 </section>
 
@@ -1284,7 +1290,7 @@ body.in-lobby .game-container { max-width: 440px; }
 <script src="vendor/GLTFLoader.js"></script>
 <script src="dash.js?v=match3"></script>
 <script src="match-commentary.js?v=1"></script>
-<script src="guide.js?v=hello1"></script>
+<script src="guide.js?v=guide3"></script>
 <script src="board3d.js?v=seats3"></script>
 <script type="module">
 import { createRoomInvite, newInviteId, seatInvitee } from './invite.js?v=3';

@@ -301,3 +301,73 @@ html:has(#rules-modal[open],#guide-stage:not([hidden])) { overflow:hidden }
   @keyframes dash-bubble { from { opacity:0; transform:translate(-6px,10px) scale(.96) } }
   @keyframes dash-away { to { transform:translateY(115%); opacity:0 } }
 }
+
+/* 실제 게임과 같은 모양의 도구를 연습판 안에서만 조작한다. */
+#guide-tools:not([hidden]) {
+  position:absolute; z-index:3; inset:8px 0 auto; margin:auto;
+  width:min(94%,382px); padding:6px; border:1px solid #dcbd7766; border-radius:17px;
+  background:linear-gradient(125deg,#0d483f,#062823); box-shadow:0 6px 26px #00161755;
+}
+#guide-tools > div,#tour-tools:not([hidden]) { display:flex; gap:4px; align-items:center }
+#guide-tools button,#tour-tools span {
+  position:relative; display:flex; align-items:center; justify-content:center; gap:5px;
+  min-width:0; flex:1; white-space:nowrap; font:700 15px/1.2 system-ui,sans-serif;
+  min-height:42px; padding:0; border:1px solid transparent; border-radius:11px;
+  color:#dbf2e8; background:none; box-shadow:none; text-shadow:none;
+}
+:is(#guide-tools,#tour-tools) svg {
+  width:1.2em; height:1.2em; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
+}
+#guide-tools button[aria-pressed=true] { color:#ffdf91; border-color:#ecc369; background:#225849 }
+#guide-tools button[aria-pressed=true]::after {
+  content:""; position:absolute; top:100%; border:6px solid transparent; border-top-color:#ffdb85;
+}
+#guide-tools p { margin:10px 2px 4px; color:#ffefce; font-size:14px; text-align:center }
+#guide-stage:has(#guide-tools:not([hidden])) #guide-scene { visibility:hidden }
+#tour-tools:not([hidden]) { margin:9px 0; padding:3px; border-radius:9px; background:#011e1ab0 }
+#tour-tools span { min-height:26px; font-size:12px; color:#ffe5a8; gap:2px }
+#lobby-screen :is(#account-bar,#open-heading).tour-focus { outline:2px solid #ffdf91; outline-offset:3px; border-radius:9px }
+#tour-arrow:not([hidden]) {
+  position:fixed; z-index:100; border:8px solid transparent; border-bottom:0;
+  border-top:10px solid #ffdb76; transform:translate(-50%,-50%); filter:drop-shadow(0 1px 3px #002920);
+  pointer-events:none;
+}
+#tour-arrow.up { transform:translate(-50%,-50%) rotate(180deg) }
+#lobby-screen:has(#lobby-tour:not([hidden])) .open-rooms { min-height:44px }
+#lobby-tour #tour-prev[hidden] { display:none }
+@media (max-width:360px), (max-height:430px) {
+  #lobby-tour .tour-actions button { min-width:35px; font-size:12px; white-space:nowrap }
+  #guide-tools:not([hidden]) { top:4px; padding:4px }
+  #guide-tools p { font-size:13px; margin:7px 0 3px }
+}
+@media (orientation:portrait) and (max-height:635px) {
+  #lobby-screen:has(#lobby-tour:not([hidden])) .open-rooms { margin-top:8px }
+  #lobby-screen:has(#lobby-tour:not([hidden])) .lb-hero { height:99px }
+  #lobby-screen:has(#lobby-tour:not([hidden])) .lb-brand { gap:0 }
+  #lobby-screen:has(#lobby-tour:not([hidden])) .lb-brand h2 { font-size:23px }
+  #lobby-screen:has(#lobby-tour:not([hidden])) .lb-brand small { display:none }
+  #lobby-tour .tour-bubble { padding:8px 10px 0 }
+  #lobby-tour #tour-line { font-size:13px; margin-block:4px; line-height:1.4 }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  #lobby-screen.tour-hero:has(#lobby-tour:not([hidden])) #practice-lobby { display:flex; min-height:38px }
+  #lobby-screen.tour-hero .lb-brand h2 { display:none }
+  #lobby-screen.tour-hero .room-stage { width:min(42%,27dvh) }
+  #lobby-tour #tour-dash { flex-basis:23% }
+  #lobby-tour .tour-bubble { padding:7px 9px 0 }
+  #lobby-tour #tour-line { font-size:13px; margin-block:4px }
+}
+
+/* 장식용 다이얼은 겹쳐도 아래 버튼의 입력을 막지 않는다. */
+#lobby-screen .room-stage { pointer-events:none }
+#lobby-screen #lobby-secret { pointer-events:auto }
+#guide-stage .guide-top button { white-space:nowrap }
+@media (max-height:500px) and (orientation:landscape) {
+  #guide-stage .guide-top { flex-wrap:wrap; gap:0 3px; padding-inline:6px }
+  #guide-stage :is(#guide-step,#guide-voice,#guide-skip) { font-size:12px; white-space:nowrap }
+  #guide-stage #guide-skip { padding-inline:3px }
+  #guide-stage #close-rules-btn { margin-right:0; min-width:32px }
+}
+@media (max-height:660px) {
+  #guide-board:has(#guide-tools:not([hidden])) :is(#guide-gl,#guide-labels,#dash-hello) { translate:0 20px }
+}
