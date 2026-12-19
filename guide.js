@@ -160,7 +160,7 @@
     labelVoice();
     if (!n || player.muted) return;
     const file = typeof n === 'number' ? String(n).padStart(2, '0') : 'guide/' + n;
-    player.src = 'audio/dash/' + file + '.mp3';
+    player.src = 'audio/dash/' + file + '.mp3' + (n === 'lobby1' ? '?v=hello1' : '');
     player.play().catch(error => {
       if (playback !== request || error.name === 'AbortError') return;
       dash?.finishCaption();
@@ -187,7 +187,9 @@
   const lobby = id('lobby-screen');
   const tour = id('lobby-tour');
   const tips = [
-    ['btn-open-create', '개인전', '방 만들기에서 골라요. 2~4명은 기본, 5~6명은 확장 개인전이에요!', 5800, [0,220,960,1640,2210,2670,4110,4580]],
+    // 인사하는 동안에는 버튼을 강조하지 않는다. 인사가 끝나면 자동으로 1/6부터 시작한다.
+    [null, '조커 탐정 대시', '안녕! 대시예요. 저랑 로비 한 바퀴 돌아볼까요?', 3380, [0,750,1550,1800,2020,2110,2360]],
+    ['btn-open-create', '개인전', '먼저, 방 만들기에서 개인전을 골라요. 2~4명은 기본, 5~6명은 확장 개인전이에요!', 6560, [0,660,810,1380,1890,2550,3550,3940,5230,5560]],
     ['btn-open-create', '2:2 팀전', '넷이서 두 명씩 한 팀! 상대 팀의 패를 먼저 다 밝히면 이겨요.', 4500, [0,460,635,965,1170,1870,2130,2350,2530,2770,2880,3310]],
     ['btn-open-create', '시작 타일', '3~5장 중에서 골라요. 자동은 4명까지 4장, 5명부터 3장이에요.', 5500, [0,965,1400,2100,2450,3060,3610,4200]],
     ['btn-open-create', '기록과 메모', '초보자 모드는 지난 추리를 다시 볼 수 있어요. 기억 모드에선 직접 쓴 메모만 보여요.', 5300, [0,390,820,1080,1390,1620,1760,1860,2600,2870,3280,3570,3820,4250]],
@@ -203,7 +205,7 @@
     tourTarget?.classList.remove('tour-focus');
     player.pause();
     soundPlaying = null;
-    if (tour.contains(document.activeElement)) tourTarget?.focus({preventScroll:true});
+    if (tour.contains(document.activeElement)) (tourTarget || id('open-rules-lobby')).focus({preventScroll:true});
     if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       tour.classList.add('leaving');
       tourTimer = setTimeout(() => { tour.hidden = true; }, 340);
@@ -216,15 +218,15 @@
     tourIndex = index;
     const [target, heading, message, duration, starts] = tips[index];
     tourTarget?.classList.remove('tour-focus');
-    tourTarget = id(target);
-    tourTarget.classList.add('tour-focus');
-    id('tour-step').textContent = (index + 1) + ' / ' + tips.length;
+    tourTarget = target ? id(target) : null;
+    tourTarget?.classList.add('tour-focus');
+    id('tour-step').textContent = index ? index + ' / ' + (tips.length - 1) : '';
     id('tour-topic').textContent = heading;
     id('tour-next').textContent = index === tips.length - 1 ? '완료' : '다음';
     id('tour-voice').textContent = player.muted ? '음성 켜기' : '음성 끄기';
-    dash?.show(id('tour-dash'), 4);
+    dash?.show(id('tour-dash'), index ? 4 : 0);
     if (index === 0 || index === tips.length - 1) dash?.wave();
-    speak('lobby' + (index + 1));
+    speak(index ? 'lobby' + index : 'lobby-hello');
     if (dash) dash.showCaption(id('tour-line'), message, starts);
     else id('tour-line').textContent = message;
     // 소리가 늦게 시작하면 끝까지 기다리되, 재생이 불가능해도 자막은 진행한다.

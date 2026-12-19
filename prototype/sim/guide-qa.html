@@ -95,7 +95,7 @@ button.onclick = async () => {
       find(selector).click();
     }
     const audio = frame.contentWindow.lastAudio;
-    const voiceFile = () => audio.src.split('/').pop();
+    const voiceFile = () => audio.src.split('?')[0].split('/').pop();
     async function hear(file) {
       await until(()=>voiceFile()===file && !audio.paused && !audio.muted && !audio.error &&
         audio.currentTime > .05 && audio.duration > 0, file+' 음성 재생 실패');
@@ -193,13 +193,17 @@ button.onclick = async () => {
     check(find('#guide-stage').classList.contains('complete') && otherRevealed() === 5,'상대의 모든 타일이 공개되면 승리');
     check(find('#guide-actions button').textContent==='다시 하기','처음부터 다시 보기 선택지');
     find('#guide-actions .primary').click();
+    await hear('lobby-hello.mp3');
+    check(find('#tour-line').textContent.startsWith('안녕! 대시예요.') &&
+      !find('#tour-step').textContent && !find('.tour-focus'),'버튼을 강조하기 전에 대시가 인사');
     await hear('lobby1.mp3');
+    check(find('#tour-step').textContent === '1 / 6','인사 후 별도 클릭 없이 기존 6단계 시작');
     const tourText = () => [...find('#tour-line').children].filter(w => w.style.opacity === '1').map(w=>w.textContent).join('');
     if (!frame.contentWindow.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      await until(()=>tourText().startsWith('방 만들기에서'),'음성에 맞춘 첫 구절 누락');
+      await until(()=>tourText().startsWith('먼저, 방 만들기에서'),'음성에 맞춘 첫 구절 누락');
       check(!tourText().includes('확장'),'첫 구절에서 뒷문장을 미리 보여 주지 않음');
       await until(()=>tourText().includes('기본'),'인원 설명 자막 누락');
-      check(audio.currentTime>2 && !tourText().includes('확장'),'녹음의 실제 재생 시간에 따라 다음 어절 표시');
+      check(audio.currentTime>3 && !tourText().includes('확장'),'녹음의 실제 재생 시간에 따라 다음 어절 표시');
     }
     check(!find('#lobby-tour').hidden && find('#btn-open-create').classList.contains('tour-focus') &&
       find('#guide-stage').hidden && !find('.game-container').inert,'완료하면 로비의 방 만들기를 직접 안내');
@@ -213,7 +217,11 @@ button.onclick = async () => {
     check(!find('.tour-focus') && audio.paused,'안내가 끝나면 강조와 음성 해제');
     find('#open-rules-lobby').click();
     find('#guide-actions button:nth-child(2)').click();
+    check(find('#tour-topic').textContent === '조커 탐정 대시','로비 안내를 다시 볼 때도 인사');
     find('#tour-voice').click();
+    check(audio.muted && audio.paused && find('#tour-line').textContent.endsWith('돌아볼까요?'),'음소거 시 인사 전문 표시');
+    find('#tour-next').click();
+    check(find('#tour-step').textContent === '1 / 6','인사 중 다음을 누르면 첫 설명으로 이동');
     find('#tour-next').click();
     check(audio.muted && audio.paused,'로비 설명 음소거 유지');
     check(!find('#tour-line span') && find('#tour-line').textContent.endsWith('이겨요.'),'음소거 시 자막 전체 즉시 표시');
