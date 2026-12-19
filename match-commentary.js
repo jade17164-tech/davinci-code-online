@@ -48,7 +48,7 @@ function createMatchCommentary() {
       lines = ['tight'];
     } else if (joke) {
       glasses = true;
-      lines = ['glasses','punch'];
+      lines = ['glasses','dot'];
     } else if (!guess.right) {
       lines = [(players[me].wrongGuessCount || 1) % 2 ? 'miss' : 'oops'];
     } else {
@@ -78,6 +78,7 @@ function createMatchDash({dash, player, blocked}) {
     oops: ['아… 제 촉도 빗나갔네요.', [0, 307, 518, 698]],
     tight: ['둘 다 한 장… 나 왜 숨 참고 있지?', [0, 175, 307, 473, 1170, 1300, 1450, 1640, 1910]],
     glasses: ['와, AI 안경 낀 거 아니죠?', [0, 720, 1160, 1460, 1580, 1700]],
+    dot: ['어? 안경은 대시가 꼈는데?', [0, 460, 814, 1170]],
     punch: ['어? 낀 건 저네요.', [0, 570, 715, 850]],
     quiet: ['저 너무 시끄럽죠? 하하, 조용히 할게요.', [0, 160, 425, 1270, 2040, 2390]],
   };
@@ -159,6 +160,7 @@ function createMatchDash({dash, player, blocked}) {
     const turn = ++generation;
     box.hidden = false;
     box.dataset.cue = line || motion;
+    box.setAttribute('aria-label', line === 'dot' ? '도트 해설' : '대시 해설');
     player.dataset.line = line || '';
     position();
     dash.react(actor, motion, line);
@@ -167,7 +169,7 @@ function createMatchDash({dash, player, blocked}) {
       return;
     }
     const [text, starts] = speech[line];
-    const hold = {quiet:3650, glasses:2670, tight:3020, punch:1890}[line] || 2310;
+    const hold = {quiet:3650, glasses:2670, tight:3020, dot:1890, punch:1890}[line] || 2310;
     const enabled = audible && !player.muted;
     const start = performance.now();
     function silent() {
@@ -195,13 +197,19 @@ function createMatchDash({dash, player, blocked}) {
       if (enabled && !player.ended && !player.paused && !player.error && performance.now()-start < hold+1800) {
         timer = setTimeout(advance, 80);
       } else if (follow && !blocked() && !document.hidden) {
-        say('watch', [follow], audible);
+        // 도트가 늦게 도착해도 게임을 기다리게 하거나 화자를 도중에 바꾸지 않는다.
+        const reply = follow === 'dot' && !dash.dotReady ? 'punch' : follow;
+        say('watch', [reply], audible);
       } else stop();
     }
     timer = setTimeout(advance,hold);
   }
 
+  let lastGuessAt;
   function update(data, me, spectator, audible) {
+    // 새 추리가 도착하면 상대 차례에도 이전 농담을 즉시 끝낸다.
+    if (lastGuessAt !== data.lastGuess?.at && ['glasses','dot','punch'].includes(box.dataset.cue)) stop();
+    lastGuessAt = data.lastGuess?.at;
     const silent = spectator || blocked() || document.hidden || !document.body.classList.contains('board3d');
     const next = director.observe(data, me, {spectator, blocked:silent, now:performance.now()});
     if (silent || data.players?.[me]?.hand?.every(t => t.revealed)) return stop();
