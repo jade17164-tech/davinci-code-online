@@ -11,6 +11,8 @@ window.createDash = function(player) {
   let distance = 0, direction = .65, waveAmount = 0;
   let hitArea, helloUntil = 0, onLogin = false;
   let surpriseAt = -Infinity, sweat, gasp;
+  let result, frown;
+  const resultSeconds = 1.8;
   const confetti = [];
   const clamp = n => Math.max(0,Math.min(1,n));
   const sin = Math.sin;
@@ -216,26 +218,96 @@ window.createDash = function(player) {
     Spark.scale.setScalar(.72+.14*sin(t*4.1)+.27*gesture+.27*nod);
   }
 
+  // 결과 동작은 첫 프레임부터 다시 계산해도 같은 자세가 나온다. 건너뛰면 마지막 자세만 그린다.
+  function resultPose(t, won) {
+    const {Body, Mouth, Hand, Spark, Finger, BrowL, BrowR, LookL, LookR, EyeL, EyeR} = parts;
+    const ease = (a,b) => {
+      const u = clamp((t-a)/(b-a));
+      return u*u*(3-2*u);
+    };
+    const arc = (a,b) => {
+      const u = clamp((t-a)/(b-a));
+      return 4*u*(1-u);
+    };
+    gasp.visible = sweat.visible = false;
+    frown.visible = !won;
+    Spark.visible = Finger.visible = Mouth.visible = won;
+    LookL.scale.set(1,1,1);
+    LookR.scale.copy(LookL.scale);
+    if (won) {
+      // 살짝 웅크렸다 점프하고, 착지한 뒤에는 한쪽 눈을 찡긋하며 인사한다.
+      const crouch = .15*arc(0,.18) + .18*arc(.76,1.02);
+      const jump = arc(.18,.76);
+      const cheer = ease(.10,.45);
+      const wink = ease(1.06,1.15)-ease(1.35,1.48);
+      root.position.y = .48*jump;
+      Body.position.y = -.04-crouch;
+      Body.rotation.set(-.04-.06*jump,.22-.37*jump,.1-.24*jump+.09*wink);
+      BrowL.rotation.z = BrowR.rotation.z = 0;
+      BrowL.position.y = .66+.08*jump;
+      BrowR.position.y = .79+.11*jump-.08*wink;
+      LookL.position.set(.042,-.043,.03);
+      LookR.position.set(-.042,-.043,.03);
+      EyeL.scale.y = 1+cheer*.16;
+      EyeR.scale.y = EyeL.scale.y-.99*wink;
+      Mouth.scale.set(1.1,.6+.74*cheer+.28*jump,1);
+      Hand.rotation.set(0,-.22,-.56+.32*cheer+.14*wink);
+      Hand.position.set(1.52,-.46+.56*cheer-crouch,.37);
+      Finger.rotation.z = 0;
+      Spark.rotation.z = Math.PI*cheer+.45*wink;
+      Spark.scale.setScalar(.3+.67*cheer+.32*arc(.85,1.30));
+      limbs(t,jump,cheer,0,0,0);
+    } else {
+      // 짧은 한숨에 맞춰 손과 시선을 내렸다가 천천히 고개를 든다.
+      const sigh = ease(.02,.70);
+      const recover = ease(.90,1.76);
+      const dip = sigh-.68*recover;
+      const blink = ease(.36,.51)-ease(.72,.94);
+      root.position.y = 0;
+      Body.position.y = -.06-.17*dip;
+      Body.rotation.set(.07+.25*dip,.2-.38*dip,-.035-.095*sigh);
+      BrowL.rotation.z = .59+.12*dip;
+      BrowR.rotation.z = -.66-.1*dip;
+      BrowL.position.y = .78-.04*dip;
+      BrowR.position.y = .8-.04*dip;
+      LookL.position.set(.04,-.06-.04*dip,.03);
+      LookR.position.set(-.04,-.06-.04*dip,.03);
+      EyeL.scale.y = EyeR.scale.y = .91-.84*blink;
+      Hand.rotation.set(0,-.22,-1.05-1.72*sigh);
+      Hand.position.set(1.5-.11*sigh,-.3-.49*sigh,.36);
+      limbs(t,0,0,0,0,0);
+    }
+  }
+
   function render(now) {
     frame = 0;
     if (table || !host?.isConnected || !host.clientWidth || document.hidden || frozen) return;
     if (now-last >= 1000/32 || !last) {
       const size = Math.min(512,Math.ceil(host.clientWidth*Math.min(2.5, Math.max(1.5,devicePixelRatio))));
       if (canvas.width !== size) renderer.setSize(size,size,false);
-      if (!reduced.matches || !last) {
+      if (result) {
+        const t = result.complete || result.skipped || reduced.matches ? resultSeconds :
+          Math.min(resultSeconds, Math.max(0,(now-result.start)/1000));
+        resultPose(t,result.won);
+        result.complete = t >= resultSeconds;
+      } else if (!reduced.matches || !last) {
         const dt = reduced.matches ? 0 : Math.min((now-last)/1000,.08);
         const greeting = onLogin ? (reduced.matches ? .8 : clamp((helloUntil-time)*3)) : 0;
         pose(dt, 0, greeting);
       }
       renderer.render(world,camera);
+      if (result) {
+        canvas.hidden = false;
+        host.dataset.dashReady = 'true';
+      }
       host.classList.add('dash-ready');
       last = now;
     }
-    if (!reduced.matches) frame = requestAnimationFrame(render);
+    if (result ? !result.complete : !reduced.matches) frame = requestAnimationFrame(render);
   }
 
   function start() {
-    if (!table && !frame && renderer && !frozen) {
+    if (host && !table && !frame && renderer && !frozen) {
       last = 0;
       frame = requestAnimationFrame(render);
     }
@@ -278,6 +350,14 @@ window.createDash = function(player) {
     gasp.position.set(0,-.28,.376);
     gasp.visible = false;
     parts.Body.add(gasp);
+    // 원래 미소의 아이보리색 곡선을 뒤집어 아쉬운 입 모양으로 쓴다.
+    frown = parts.Mouth.getObjectByName('Teeth').clone();
+    frown.name = 'Frown';
+    frown.position.set(0,-.38,.36);
+    frown.rotation.z = Math.PI-.23;
+    frown.scale.set(.8,1.35,1);
+    frown.visible = false;
+    parts.Body.add(frown);
     root.traverse(mesh => { if (mesh.isMesh) mesh.castShadow = true; });
     for (let i=0; i<4; i++) {
       const star = parts.Spark.clone();
@@ -330,7 +410,7 @@ window.createDash = function(player) {
 
   document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
   reduced.addEventListener?.('change',start);
-  return {
+  const dash = {
     leave,
     surprise() { if (!reduced.matches) surpriseAt = time; },
     wave() {
@@ -338,6 +418,7 @@ window.createDash = function(player) {
     },
     aim(pos) { target = pos; },
     show(target, number = 0, nextTable = null, button = null) {
+      result?.dispose();
       surpriseAt = -Infinity;
       step = number;
       if (!target) return;
@@ -368,4 +449,38 @@ window.createDash = function(player) {
       if (!frozen) start();
     }
   };
+
+  // 새 WebGL 컨텍스트 없이 로그인·안내에 쓰던 대시를 잠시 결과 화면으로 옮긴다.
+  window.mountResultDash = (container, outcome, {reducedMotion = false} = {}) => {
+    dash.show(container);
+    canvas.hidden = true;
+    const playback = {
+      start:performance.now(), won:outcome==='win', skipped:reducedMotion, complete:false,
+      skip() {
+        if (result !== playback || playback.complete) return;
+        playback.skipped = true;
+        last = 0;
+        start();
+      },
+      dispose() {
+        if (result !== playback) return;
+        result = null;
+        cancelAnimationFrame(frame);
+        frame = 0;
+        canvas.remove();
+        canvas.hidden = false;
+        host.classList.remove('dash-ready');
+        delete host.dataset.dashReady;
+        host = null;
+        if (frown) {
+          root.position.y = 0;
+          frown.visible = false;
+          parts.Finger.visible = parts.Spark.visible = parts.Mouth.visible = true;
+        }
+      }
+    };
+    result = playback;
+    return playback;
+  };
+  return dash;
 };

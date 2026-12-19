@@ -45,6 +45,20 @@ test('더미가 비었을 때 오답이면 맨 오른쪽의 비공개 타일을 
   assert.ok(r.isGameOver);
   assert.equal(playMove(r,'human',{type:'guess',idx:0,num:1},legalSlotsFor),false);
 });
+test('AI 대전에서도 뽑기와 배치를 구분하고 타일 숫자는 기록에 노출하지 않는다',()=>{
+  const r=newDuel('normal',dealGame,legalSlotsFor);
+  const h=r.players.human;
+  while(h.unplacedPool.length) {
+    assert.ok(playMove(r,'human',{type:'place',idx:legalSlotsFor(h.hand,h.unplacedPool[0])[0]},legalSlotsFor));
+  }
+  assert.equal(r.lastLog,'시작 패 배치 완료');
+  r.turnIndex=1;
+  const bot=r.players.bot;
+  assert.ok(playMove(r,'bot',{type:'draw',color:'white'},legalSlotsFor));
+  assert.equal(r.lastLog,'중급 AI · 흰 타일 뽑기');
+  assert.ok(playMove(r,'bot',{type:'place',idx:legalSlotsFor(bot.hand,bot.unplacedPool[0])[0]},legalSlotsFor));
+  assert.equal(r.lastLog,'중급 AI · 뽑은 타일 배치');
+});
 test('배치 전 뽑기, 두 번 뽑기, 정답 전 넘기기는 허용하지 않는다',()=>{
   const r = newDuel('normal',dealGame,legalSlotsFor);
   const move = a=>playMove(r,'human',a,legalSlotsFor);
@@ -60,6 +74,28 @@ test('배치 전 뽑기, 두 번 뽑기, 정답 전 넘기기는 허용하지 �
   assert.equal(r.turnIndex,1);
   assert.deepEqual([...h.hand].filter(t=>t.revealed).map(t=>t.id),[id]);
   assert.equal(move({type:'draw',color:'black'}),false);
+});
+test('AI전의 정답·오답·연속 기록은 두 사람별로 남고 중복 입력이나 다음 판에 섞이지 않는다',()=>{
+  const room = newDuel('normal',dealGame,legalSlotsFor);
+  room.blackDeck = room.whiteDeck = [];
+  const {human,bot} = room.players;
+  human.unplacedPool = [];
+  human.hand = [tile(1),tile(3)];
+  bot.hand = [tile(0),tile(6),tile(7),tile(8)];
+  const guess = (who,idx,num) => playMove(room,who,{type:'guess',idx,num},legalSlotsFor);
+  assert.ok(guess('human',0,0));
+  assert.equal(guess('human',0,0),false);
+  assert.ok(guess('human',1,6));
+  assert.ok(guess('human',2,5) && guess('bot',0,2));
+  assert.ok(guess('human',2,7));
+  assert.deepEqual(room.winningIds,['human']);
+  assert.equal(guess('human',2,7),false);
+  const counts = p => [p.correctGuessCount,p.wrongGuessCount,p.correctStreak,p.bestCorrectStreak];
+  assert.deepEqual(counts(human),[3,1,1,2]);
+  assert.deepEqual(counts(bot),[0,1,0,0]);
+  const next = newDuel('normal',dealGame,legalSlotsFor);
+  assert.notEqual(room.roundId,next.roundId);
+  assert.deepEqual(counts(next.players.human),[0,0,0,0]);
 });
 for (const level of ['easy','normal','hard']) test(level+' 대국 복원·완주 및 26장 보존',()=>{
   for(let n=0;n<30;n++){

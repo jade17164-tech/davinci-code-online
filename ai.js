@@ -113,6 +113,8 @@ export function playMove(room,who,action,slots) {
   if (pending) {
     if (type!=='place' || !slots(me.hand,pending).includes(idx)) return false;
     me.hand.splice(idx,0,me.unplacedPool.shift());
+    if (me.turn?.drawnId === pending.id) room.lastLog=me.name+' · 뽑은 타일 배치';
+    else if (!me.unplacedPool.length) room.lastLog='시작 패 배치 완료';
     return true;
   }
   const next=()=>{ me.turn=null; room.turnIndex=1-room.turnIndex; };
@@ -137,9 +139,14 @@ export function playMove(room,who,action,slots) {
   room.lastGuess={by:who,target:other,idx,num,color:target.color,right,at:Date.now()};
   room.lastLog=me.name+' · '+(idx+1)+'번째 타일 → '+(num===-1?'조커':num)+' · '+(right?'정답':'실패');
   if (right) {
+    me.correctGuessCount = (me.correctGuessCount || 0) + 1;
+    me.correctStreak = (me.correctStreak || 0) + 1;
+    me.bestCorrectStreak = Math.max(me.bestCorrectStreak || 0, me.correctStreak);
     target.revealed=true;
     me.turn={...me.turn,hit:true};
   } else {
+    me.wrongGuessCount = (me.wrongGuessCount || 0) + 1;
+    me.correctStreak = 0;
     if (who==='bot') (target.misses??=[]).push(num);
     const penalty=me.hand.find(t=>t.id===me.turn?.drawnId) || [...me.hand].reverse().find(t=>!t.revealed);
     penalty.revealed=true;

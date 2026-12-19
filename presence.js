@@ -2,6 +2,38 @@
 // 그 연결만 마감하며, 손패·차례·관전 여부를 직접 수정하지 않는다.
 export const GRACE_MS = 180000;
 
+// 같은 코드로 방이 다시 만들어지거나 확인 창을 열어 둔 사이 참가자가
+// 바뀌어도, 최신 방의 내 자리만 지운다. Firebase가 재시도할 수 있다.
+export function roomAfterExit(room, id, inviteId) {
+  if (!room || (inviteId && room.inviteId !== inviteId)) return;
+  const player = room.players?.[id];
+  if ((!player || player.left) && !room.spectators?.[id]) return;
+
+  if (room.hostId === id) {
+    const next = Object.keys(room.players || {}).find(pid => pid !== id && !room.players[pid].left);
+    if (!next) return null;
+    room.hostId = next;
+    room.lastLog = '방장이 나가서 새로운 방장에게 권한이 위임되었습니다.';
+  }
+  dropSeat(room, id);
+  return room;
+}
+
+// 진행 중인 판은 자리 순서와 손패를 지킨다. 아직 놓지 않은 패가 진행을 막지는 않게 한다.
+function dropSeat(room, id) {
+  const player = room.players?.[id];
+  delete room.connections?.[id];
+  delete room.spectators?.[id];
+  if (player && room.gameState === 'playing') {
+    player.left = true;
+    player.hand = (player.hand || []).map(t => ({ ...t, revealed: true }));
+    delete player.turn;
+    delete player.unplacedPool;
+  } else {
+    delete room.players?.[id];
+  }
+}
+
 export function offlineSince(room, id) {
   const states = Object.values(room.connections?.[id] || {});
   if (!states.length || states.includes(true)) return 0;
@@ -21,18 +53,9 @@ export function expireMembers(room, now) {
     const since = offlineSince(room, id);
     if (!since || now - since < GRACE_MS) continue;
     changed = true;
-    delete room.connections[id];
-    if (room.spectators?.[id]) delete room.spectators[id];
     const player = room.players?.[id];
+    dropSeat(room, id);
     if (!player) continue;
-    if (room.gameState === 'playing') {
-      player.left = true;
-      player.hand = (player.hand || []).map(t => ({...t, revealed:true}));
-      delete player.turn;
-      delete player.unplacedPool;
-    } else {
-      delete room.players[id];
-    }
     room.lastLog = (player.name || '참가자') + ' 님의 재접속 대기 시간이 끝났어요.';
   }
   if (!changed) return;
@@ -76,6 +99,7 @@ export function createPresence({db, ref, onValue, onDisconnect, push, set, serve
       }
     }
     // 다른 방의 채팅이나 상태 갱신이 이어져도 이미 잡힌 만료 시점을 미루지 않는다.
+    if (!due.size && next === Infinity) { clearTimeout(timer); scheduledAt = Infinity; return; }
     const delay = due.size ? 1200 : next + 50;
     if (scheduledAt <= Date.now() + delay) return;
     clearTimeout(timer);

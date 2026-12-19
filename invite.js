@@ -42,9 +42,19 @@ export function createRoomInvite({prepare, accept}) {
   const description = byId('description');
   const storageKey = 'davinci_pending_invite';
   let busy = false;
-  const dismiss = () => modal.close();
+  let operation = 0;
+  const dismiss = () => {
+    operation++;
+    busy = false;
+    primary.onclick = secondary.onclick = null;
+    link.value = '';
+    modal.close();
+  };
   close.onclick = dismiss;
-  modal.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+  modal.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (!busy) dismiss();
+  });
 
   function show(title, message, action = '확인', run = dismiss, other = '', onOther = dismiss) {
     busy = !action;
@@ -63,17 +73,21 @@ export function createRoomInvite({prepare, accept}) {
 
   async function share() {
     if (modal.open) return;
+    const current = ++operation;
     show('친구 초대', '초대 링크를 만들고 있어요.', '');
     try {
       const room = await prepare();
+      if (current !== operation) return;
       if (!room) return show('초대할 수 없어요', '대기 중인 방에서 다시 시도해 주세요.');
       const url = new URL('./', document.baseURI);
       url.hash = 'invite=' + room.key + '.' + room.token;
       const copy = async () => {
         try {
           await navigator.clipboard.writeText(url.href);
+          if (current !== operation) return;
           description.textContent = '초대 링크를 복사했어요. 친구에게 보내 주세요.';
         } catch {
+          if (current !== operation) return;
           link.value = url.href;
           link.hidden = false;
           link.focus();
@@ -84,16 +98,16 @@ export function createRoomInvite({prepare, accept}) {
       const send = async () => {
         try {
           await navigator.share({title:'다빈치 코드', text:'다빈치 코드 ' + room.code + '번 방에서 같이 해요!', url:url.href});
-          dismiss();
+          if (current === operation) dismiss();
         } catch (e) {
-          if (e.name !== 'AbortError') description.textContent = '공유할 수 없어요. 링크를 복사해 주세요.';
+          if (current === operation && e.name !== 'AbortError') description.textContent = '공유할 수 없어요. 링크를 복사해 주세요.';
         }
       };
       const summary = room.mode + ' · ' + room.code + '번 방\n친구가 링크를 열고 로그인하면 바로 입장해요.';
       if (navigator.share) show('친구 초대', summary, '공유하기', send, '링크 복사', copy);
       else show('친구 초대', summary, '링크 복사', copy);
     } catch {
-      show('초대할 수 없어요', '연결을 확인한 뒤 다시 시도해 주세요.');
+      if (current === operation) show('초대할 수 없어요', '연결을 확인한 뒤 다시 시도해 주세요.');
     }
   }
 
@@ -122,9 +136,11 @@ export function createRoomInvite({prepare, accept}) {
   }
 
   async function enter(target, spectate = false) {
+    const current = ++operation;
     show('초대받은 방', target.code + '번 방에 입장하고 있어요.', '');
     try {
       const status = await accept(target, spectate);
+      if (current !== operation) return;
       if (status === 'joined') return dismiss();
       if (status === 'duplicate') return show('이미 참가한 방이에요', '먼저 입장한 화면에서 계속 플레이해 주세요.');
       if (status === 'playing' || status === 'full') {
@@ -133,7 +149,7 @@ export function createRoomInvite({prepare, accept}) {
       }
       show('초대가 만료됐어요', '친구에게 새 초대 링크를 요청해 주세요.');
     } catch {
-      show('방에 들어가지 못했어요', '연결을 확인하고 다시 시도해 주세요.', '다시 시도', () => enter(target,spectate), '취소');
+      if (current === operation) show('방에 들어가지 못했어요', '연결을 확인하고 다시 시도해 주세요.', '다시 시도', () => enter(target,spectate), '취소');
     }
   }
   function openPending() {
@@ -144,5 +160,5 @@ export function createRoomInvite({prepare, accept}) {
     else show('초대 링크를 확인해 주세요', '친구에게 받은 링크를 다시 열어 주세요.');
     return true;
   }
-  return { share, readLink, openPending, discard };
+  return { share, readLink, openPending, discard, close:dismiss };
 }

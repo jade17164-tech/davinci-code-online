@@ -18,15 +18,36 @@
  *   canDraw: bool
  * }
  */
+// 높이는 현황판과 조작부를 제외한 실제 원탁 영역이다. 각도는 수직축 기준.
+function boardView(n, width, height, portrait) {
+  if (n < 4) return {depth:1, span:1, pol:.92};
+  const depth = portrait ? Math.max(1, Math.min(n === 4 ? 1.17 : 1.72, height / width * 1.14)) : 1;
+  const span = portrait ? 1 : Math.max(1, Math.min(n === 4 ? 1.14 : 1.32, width / height * .66));
+  return {depth, span, pol:n === 4 ? .79 : portrait ? .64 : .76};
+}
+
+// 가로로 긴 탁자의 접선 방향. 받침대, 세워둔 패, 눕힌 패가 같은 축을 공유한다.
+function seatAngle(i,n,span) {
+  const theta = -2 * Math.PI * i / n;
+  return Math.atan2(Math.sin(theta), span * Math.cos(theta));
+}
+
+// d는 패 주인 쪽, r은 그 사람이 탁자를 바라봤을 때의 오른쪽이다.
+// 타일의 로컬 가로축과 같은 방향으로 배치해 카메라가 돌아가도 순서를 유지한다.
+function seatAxes(th) {
+  const d = new THREE.Vector3(Math.sin(th), 0, Math.cos(th));
+  return {d, r:new THREE.Vector3(d.z, 0, -d.x)};
+}
+
 function createBoard3D(prefix = '') {
   const V3 = THREE.Vector3;
   const TW = 1.12, TH = 1.58, TD = 0.3;     // 타일 크기
 
-  let canvas, appEl, labelsEl, renderer, scene, camera, world, tileGroup, tileGeo, clock;
+  let canvas, appEl, labelsEl, panelsEl, renderer, scene, camera, world, tileGroup, tileGeo, clock;
   let S = null, pickCb = null, zoom = 1, hover = null, pickables = [], raf = 0;
   let guide = null;
   let fit = 1;     // 테이블을 화면에 얼마나 꽉 채울지 (작을수록 크게 보인다)
-  let glyph = 1, compact = false;
+  let glyph = 1, compact = false, short = false, surface, depth = 1, span = 1, defaultPol = .92;
   const cam = { az: 0, pol: 0.92, rad: 20, tgt: new V3(0, 0, 0.4) };
   let focus = null, focusChanged;
   const look = cam.tgt.clone(), eye = new V3();
@@ -34,13 +55,13 @@ function createBoard3D(prefix = '') {
   function focusSeat(index) {
     if (index === focus) return;
     focus = index;
+    if (S) sync3D(false);
     wake();
     focusChanged?.(index);
-    labelsEl.querySelectorAll('[data-seat]').forEach(b =>
+    panelsEl.querySelectorAll('[data-seat]').forEach(b =>
       b.setAttribute('aria-pressed',String(Number(b.dataset.seat) === index)));
   }
   const tileMeshes = new Map();
-  const openNumbers = new Map();
   let seats = [], racks = [], deckMeshes = {}, slotSprites = [], builtN = 0;
   // 누가 누구인지: 'top' 이름표를 타일 위에 / 'rack' 받침대를 그 사람 색으로 / 'chip' 받침대 끝에 색 칩.
   // top이 아니면 이름은 구석 현황판(색 점)에만 두고, 더미 수는 더미 앞 탁자로 내린다 — 둘 다 타일을 가리지 않게.
@@ -82,8 +103,12 @@ function createBoard3D(prefix = '') {
       // 멀리서도 한눈에 읽히도록 글자를 면 높이의 70% 가까이 키운다
       g.font = 'bold ' + Math.round((label.length > 1 ? 194 : 238) * glyph) + 'px Georgia, "Times New Roman", serif';
       const metrics = g.measureText(label);
-      if (kind !== 'upright') g.fillText(label, W / 2, H / 2 + (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2, W - 22);
-      if (kind === 'rev' || kind === 'upright') {
+      // 회전하는 숫자도 실제 타일 면에 인쇄한다. 6·9는 아래쪽에 짧은 기준선을 둔다.
+      const mark = label === '6' || label === '9';
+      const y = H / 2 + (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2 - (mark ? 9 : 0);
+      g.fillText(label, W / 2, y, W - 22);
+      if (mark) g.fillRect(W / 2 - 43, y + metrics.actualBoundingBoxDescent + 10, 86, 11);
+      if (kind === 'rev') {
         g.fillStyle = '#c0392b'; g.beginPath();
         g.moveTo(W - 68, 7); g.lineTo(W - 7, 7); g.lineTo(W - 7, 68); g.closePath(); g.fill();
         g.fillStyle = 'rgba(192,57,43,.10)'; g.fillRect(0, 0, W, H);
@@ -103,13 +128,18 @@ function createBoard3D(prefix = '') {
   function woodTex() {
     const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
     const b = g.createLinearGradient(0, 0, 512, 380);
-    b.addColorStop(0, '#b07c46'); b.addColorStop(.5, '#8d5c30'); b.addColorStop(1, '#6d4524');
+    b.addColorStop(0, '#a87542'); b.addColorStop(.5, '#83502c'); b.addColorStop(1, '#60351e');
     g.fillStyle = b; g.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 200; i++) {
-      g.strokeStyle = `rgba(58,33,14,${Math.random() * .17})`; g.lineWidth = Math.random() * 2.2 + .3;
+      g.strokeStyle = `rgba(58,33,14,${Math.random() * .1})`; g.lineWidth = Math.random() * 2.2 + .3;
       const y = Math.random() * 512; g.beginPath(); g.moveTo(0, y);
       g.bezierCurveTo(170, y + (Math.random() * 18 - 9), 340, y + (Math.random() * 18 - 9), 512, y + (Math.random() * 12 - 6));
       g.stroke();
+    }
+    // 가장자리에만 얇은 금빛 상감선을 넣어 패 주변은 비워 둔다.
+    for (const r of [239,243]) {
+      g.beginPath(); g.arc(256,256,r,0,2*Math.PI);
+      g.strokeStyle = 'rgba(255,214,135,.55)'; g.lineWidth = r === 239 ? 1 : 2; g.stroke();
     }
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
   }
@@ -133,8 +163,25 @@ function createBoard3D(prefix = '') {
   /* ---------- 좌석·탁자 ---------- */
   const tableR = n => n <= 2 ? 7.2 : n <= 4 ? 8.4 : 10;
   function seat(i, n) {
-    const th = -2 * Math.PI * i / n, Rt = tableR(n), Rs = Rt - 1.7;
-    return { th, Rs, d: new V3(Math.sin(th), 0, Math.cos(th)), r: new V3(Math.cos(th), 0, -Math.sin(th)) };
+    const theta = -2 * Math.PI * i / n, th = seatAngle(i,n,span), Rs = tableR(n) - 1.7;
+    const {d,r} = seatAxes(th);
+    const center = new V3(Math.sin(theta) * span, 0, Math.cos(theta) * depth).multiplyScalar(Rs);
+    // 긴 줄도 원탁 가장자리를 벗어나지 않게 옆자리 받침대를 조금 안으로 둔다.
+    if (!prefix && n >= 4 && Math.abs(d.x) > .7) center.addScaledVector(d, -.62);
+    // 6인 가로 화면에서 양옆 두 줄의 끝 패를 모두 눕혀도 서로 맞닿지 않게 한다.
+    if (!prefix && n === 6 && Math.abs(d.x) > .7) {
+      center.z = Math.sign(center.z) * Math.max(Math.abs(center.z), 4.72);
+    }
+    return { th, Rs, center, d, r };
+  }
+  function arrangeSeats() {
+    surface.scale.x = span;
+    surface.scale.z = depth;
+    seats = racks.map((rack, i) => {
+      const st = seat(i, builtN);
+      rack.position.copy(st.center); rack.position.y = .07; rack.rotation.y = st.th;
+      return st;
+    });
   }
   function buildWorld(n) {
     while (world.children.length) {
@@ -142,25 +189,24 @@ function createBoard3D(prefix = '') {
       o.traverse && o.traverse(x => { if (x.geometry) x.geometry.dispose(); });
     }
     tileMeshes.forEach(m => tileGroup.remove(m)); tileMeshes.clear();
-    openNumbers.forEach(label => label.remove()); openNumbers.clear();
-    labelsEl.querySelectorAll('.b3d-pl, .b3d-dl, .b3d-sb').forEach(e => e.remove());
+    labelsEl.querySelectorAll('.b3d-pl, .b3d-dl').forEach(e => e.remove());
+    panelsEl.querySelector('.b3d-sb')?.remove();
     builtN = n; const Rt = tableR(n);
 
     const edge = new THREE.MeshStandardMaterial({ color: 0x4a2f18, roughness: .7 });
     const topMat = new THREE.MeshStandardMaterial({ map: woodTex(), roughness: .75 });
     // CylinderGeometry 머티리얼 순서: 옆면, 윗면, 아랫면
     const top = new THREE.Mesh(new THREE.CylinderGeometry(Rt, Rt, 0.4, 72), [edge, topMat, edge]);
-    top.position.y = -0.2; top.receiveShadow = true; world.add(top);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(Rt + 0.15, 0.34, 18, 96), new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: .5 }));
-    rim.rotation.x = Math.PI / 2; rim.position.y = 0.02; rim.castShadow = true; world.add(rim);
+    surface = new THREE.Group(); world.add(surface);
+    top.position.y = -0.2; top.receiveShadow = true; surface.add(top);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(Rt + 0.1, 0.25, 18, 96), new THREE.MeshStandardMaterial({ color: 0x603019, roughness: .38 }));
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.02; rim.castShadow = true; surface.add(rim);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(Rt + 0.5, Rt + 0.8, 0.5, 72), new THREE.MeshStandardMaterial({ color: 0x2b1810, roughness: .8 }));
-    base.position.y = -0.62; world.add(base);
+    base.position.y = -0.62; surface.add(base);
 
     seats = []; racks = [];
     for (let i = 0; i < n; i++) {
-      const st = seat(i, n); seats.push(st);
       const m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.14, 0.75), new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: .5, emissive: 0x000000 }));
-      m.position.copy(st.d).multiplyScalar(st.Rs); m.position.y = 0.07; m.rotation.y = st.th;
       m.castShadow = m.receiveShadow = true; world.add(m); racks.push(m);
     }
 
@@ -176,30 +222,61 @@ function createBoard3D(prefix = '') {
       };
     });
     for (let i = 0; i < n; i++) {
-      const d = document.createElement('div'); d.className = 'b3d-pl'; d.id = prefix + 'b3d-pl-' + i; labelsEl.appendChild(d);
+      const d = document.createElement(prefix ? 'div' : 'button');
+      d.className = 'b3d-pl'; d.id = prefix + 'b3d-pl-' + i;
+      if (!prefix) { d.type = 'button'; d.dataset.seat = i; }
+      labelsEl.appendChild(d);
     }
     // 남은 타일 수는 이름표에 붙이면 커져서 타일을 가린다. 구석 현황판에 모아 둔다.
-    const sb = document.createElement('div'); sb.className = 'b3d-sb'; sb.id = prefix + 'b3d-sb'; labelsEl.appendChild(sb);
-    fitCamera();
+    const sb = document.createElement('div'); sb.className = 'b3d-sb'; sb.id = prefix + 'b3d-sb'; panelsEl.appendChild(sb);
+    arrangeSeats();
   }
 
   /* ---------- 카메라 ---------- */
   function fitCamera() {
     const W = appEl.clientWidth, H = appEl.clientHeight, asp = W / H, Rt = tableR(builtN || 4);
+    if (!W || !H) return;
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const needW = (Rt + 1.4 * fit) / (t * Math.min(asp, 1.6)) * 0.98;
-    const needH = (Rt * 1.15 + 2.5 * fit) / t * 0.62;
-    cam.rad = Math.max(needW, needH) * zoom * fit;
+    if (prefix) {
+      // 대시의 시범은 정해진 원형 무대와 카메라를 쓴다.
+      const needW = (Rt + 1.4 * fit) / (t * Math.min(asp, 1.6)) * 0.98;
+      const needH = (Rt * 1.15 + 2.5 * fit) / t * 0.62;
+      cam.rad = Math.max(needW, needH) * zoom * fit;
+      wake();
+      return;
+    }
+    short = !compact && H <= 500 && W > H;
+    const top = compact ? 32 : short ? 78 : 88;
+    const bottom = compact ? 30 : short ? 20 : 124;
+    const height = Math.max(1, H - top - bottom);
+    const view = boardView(builtN, W, height, compact);
+    if (defaultPol !== view.pol) cam.pol = defaultPol = view.pol;
+    if (depth !== view.depth || span !== view.span) {
+      depth = view.depth;
+      span = view.span;
+      arrangeSeats();
+    }
+    // 긴 원탁의 맞은편이 지나치게 작아지지 않도록 시야각을 좁히고 뒤로 물러난다.
+    camera.zoom = compact ? (builtN >= 4 ? Math.max(1, 1.22 * asp) : 1) : 1.35;
+    camera.setViewOffset(W, H, 0, (bottom - top) / 2, W, H);
+    const focal = H * camera.zoom / (2 * t);
+    const half = Rt * depth, sin = Math.sin(defaultPol), cos = Math.cos(defaultPol);
+    const byWidth = (Rt + .1) * span * 2 * focal / W;
+    const byHeight = ((half + .55) * 2 * cos + 1.4 * sin) * focal / height;
+    const distance = Math.max(byWidth, byHeight);
+    // 앞쪽 테두리가 더 크게 보이는 원근 효과만큼 시선을 내 쪽으로 옮긴다.
+    cam.tgt.z = Math.max(.4, half * half * sin / distance - .4);
+    cam.rad = distance * zoom;
     wake();
   }
   function placeCamera(dt) {
     const seat = seats[focus];
-    // 내 패는 바깥에서, 상대 패는 탁자 안쪽에서 바라본다. 원래의 보이는 면을 유지한다.
-    const center = seat ? seat.d.clone().multiplyScalar(seat.Rs - .45) : cam.tgt;
+    // 확대해도 첫 칸을 왼쪽에 유지한다. 미공개 패의 양면은 여전히 가린다.
+    const center = seat ? seat.center.clone().addScaledVector(seat.d, -.45) : cam.tgt;
     if (seat) center.y = S.players[focus].pending ? 1.85 : .75;
-    const az = seat ? seat.th + (focus === 0 ? 0 : Math.PI) : cam.az;
+    const az = seat ? seat.th : cam.az;
     const pol = seat ? .94 : cam.pol;
-    const rad = seat ? Math.max(6,racks[focus].scale.x) / (.63 * camera.aspect) : cam.rad;
+    const rad = seat ? camera.zoom * Math.max(9, Math.max(6,racks[focus].scale.x) / (.63 * camera.aspect)) : cam.rad;
     eye.set(Math.sin(pol)*Math.sin(az),Math.cos(pol),Math.sin(pol)*Math.cos(az)).multiplyScalar(rad).add(center);
     const blend = reduced.matches || !camera.position.lengthSq() || camera.position.distanceToSquared(eye)<.0001
       ? 1 : 1 - Math.exp(-dt*12);
@@ -208,19 +285,17 @@ function createBoard3D(prefix = '') {
     camera.lookAt(look);
     camera.updateMatrixWorld();
   }
-  function resize() {
+  function resize(refresh = true) {
     const W = appEl.clientWidth, H = appEl.clientHeight;
     if (!W || !H) return;
     const narrow = window.matchMedia('(max-width:760px) and (orientation:portrait)').matches;
-    if (compact !== narrow) {
-      compact = narrow;
-      if (!compact) focusSeat(null);
-      if (S) sync3D();
-    }
+    if (compact !== narrow) focusSeat(null);
+    compact = narrow;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     if (canvas.width !== Math.floor(W*ratio) || canvas.height !== Math.floor(H*ratio)) renderer.setSize(W, H, false);
-    camera.aspect = W / H; camera.updateProjectionMatrix(); fitCamera();
+    camera.aspect = W / H; camera.updateProjectionMatrix();
+    if (refresh && S) sync3D();
   }
 
   /* ---------- 상태 → 장면 ---------- */
@@ -229,11 +304,15 @@ function createBoard3D(prefix = '') {
   function rowScale(pi, len, n, gap) {
     const st = seats[pi];
     if (pi === 0) {
+      if (!prefix && compact && n >= 4)
+        return Math.min(n === 4 ? 1.5 : 1.8, (tableR(n) * 1.24) / (Math.max(len, 1) * TW * gap));
+      if (!prefix && n >= 4) return Math.min(1.34, 11 / (Math.max(len, 1) * TW * gap));
       const maxRow = compact ? Math.min(12,st.Rs*1.78) : 10.8;
       return Math.min(compact ? 1.40 : 1.1, maxRow / (Math.max(len, 1) * TW * gap));
     }
-    const chord = n === 2 ? 10 : 2 * st.Rs * Math.sin(Math.PI / n) * 0.8;
-    return Math.min(n === 2 ? 0.9 : 0.74, chord / (Math.max(len, 1) * TW * gap));
+    const chord = n === 2 ? 10 : 2 * st.Rs * Math.sin(Math.PI / n) * .8 * Math.sqrt(span);
+    const scale = !prefix ? (n >= 4 ? 1.16 : 1.04) : n === 2 ? .9 : .74;
+    return Math.min(scale, chord / (Math.max(len, 1) * TW * gap));
   }
   const deckSpawn = color => new V3(color === 'black' ? -1.25 : 1.25, 0.6, 0);
   function getMesh(t, spawnAt) {
@@ -247,14 +326,15 @@ function createBoard3D(prefix = '') {
     tileGroup.add(m); tileMeshes.set(t.id, m); return m;
   }
 
-  function sync3D() {
+  function sync3D(refreshLabels = true) {
     const s = S; if (!s) return;
     if (builtN !== s.n) buildWorld(s.n);
+    if (refreshLabels) renderLabels();
+    fitCamera();
     const picks = [];
     labelsEl.classList.toggle('placing', !!s.players[0]?.pending);
     const targetKey = new Set((s.targets || []).map(t => t.pi + ':' + t.idx));
     const live = new Set();
-    const publicFaces = new Set();
 
     s.players.forEach((p, pi) => {
       const st = seats[pi], hand = p.hand || [], len = hand.length;
@@ -262,8 +342,9 @@ function createBoard3D(prefix = '') {
       // 타일과 자리표시를 한 줄에 늘어놓고 들어가는 곳에서만 폭을 차지하게 한다.
       const mySlots = pi === 0 ? (s.slots || []) : [];
       const slotSet = new Set(mySlots);
-      const sc = rowScale(pi, len + slotSet.size, s.n, 1.1);
-      const unit = TW * sc, gapS = TW * 0.1 * sc;
+      const spacing = pi && !prefix ? 1.16 : 1.1;
+      const sc = rowScale(pi, len + slotSet.size, s.n, spacing);
+      const unit = TW * sc, gapS = unit * (spacing - 1);
       const row = [];
       for (let i = 0; i <= len; i++) {
         if (slotSet.has(i)) row.push({ slot: i });
@@ -275,8 +356,10 @@ function createBoard3D(prefix = '') {
       const tileX = {}, slotX = {};
       row.forEach(it => { if (it.tile !== undefined) tileX[it.tile] = it.x; else slotX[it.slot] = it.x; });
       if (pi === 0) { myRowX = slotX; myRowSc = sc; }
-      const stand = pi === 0 ? -0.42 : 0.42;
+      const side = !prefix && pi !== 0 && focus == null && Math.abs(st.d.x) > .7;
+      const stand = focus === pi || pi === 0 ? -.42 : side && st.d.z > -.1 ? .84 : .42;
       const rack = racks[pi]; rack.scale.x = Math.max(2.4, total + 0.9);
+      rack.visible = focus == null || focus === pi;
 
       hand.forEach((t, i) => {
         live.add(t.id);
@@ -285,42 +368,29 @@ function createBoard3D(prefix = '') {
         // 공개된 타일은 세우지 않고 눕힌다. 비스듬한 시점에서 세워두면 숫자가 찌그러져 읽기 어렵다.
         const flat = !!t.revealed;
         const tilt = flat ? -Math.PI / 2 : stand;
-        const pos = st.d.clone().multiplyScalar(st.Rs - (flat ? 1.5 : 0)).addScaledVector(st.r, x);
-        pos.y = flat ? TD * sc / 2 + 0.02 : 0.14 + TH * sc / 2 * Math.cos(tilt);
+        const mine = pi === 0;
+        const inset = prefix ? 1.5 : sc * (side ? 1.1 : .52);
+        const pos = st.center.clone().addScaledVector(st.d, flat ? -inset : 0).addScaledVector(st.r, x);
+        pos.y = flat ? TD * sc / 2 + (prefix || side ? .02 : .15) : 0.14 + TH * sc / 2 * Math.cos(tilt);
         Object.assign(m.userData, { tgt: pos, scT: sc, tiltT: tilt, pi, idx: i, pick: null });
         m.rotation.y = st.th;
 
-        const mine = pi === 0, reveal = t.revealed || s.over;
-        // 옆자리와 맞은편의 누운 타일은 휴대폰에서 숫자가 거꾸로 보인다.
-        // 실제로 공개된 패에만 정면 숫자를 붙이고, 되돌리기 직후에도 바로 지운다.
-        if (compact && !mine && flat) {
-          publicFaces.add(t.id);
-          if (!openNumbers.has(t.id)) {
-            const label = document.createElement('span');
-            label.className = 'open-number ' + (t.color === 'black' ? 'black' : 'white');
-            label.textContent = t.num === -1 ? '−' : t.num;
-            labelsEl.appendChild(label);
-            openNumbers.set(t.id,label);
-          }
-        }
-        // open: 관전자처럼 모든 패를 보는 사람에게는 상대 패 뒷면에도 숫자를 크게 그린다
-        const kind = publicFaces.has(t.id) ? 'upright' :
-          reveal ? (t.revealed ? 'rev' : 'face') : (mine || p.open ? 'face' : (p.peek ? 'peek' : 'cover'));
-        setFaces(m, t, mine || reveal || p.open ? kind : 'cover', kind);
+        const reveal = t.revealed || s.over;
+        // 확대 중에도 상대의 숨은 숫자는 앞뒷면 모두 가린다.
+        const kind = mine && flat ? 'rev' : reveal || mine || p.open ? 'face' : p.peek ? 'peek' : 'cover';
+        setFaces(m, t, kind, kind);
 
-        if (targetKey.has(pi + ':' + i)) m.userData.pick = { type: 'target', pi, idx: i };
+        m.visible = rack.visible;
+        if (m.visible && targetKey.has(pi + ':' + i)) m.userData.pick = { type: 'target', pi, idx: i };
         if (m.userData.pick) picks.push(m);
       });
 
       if (p.pending) {
         const t = p.pending; live.add(t.id);
         const m = getMesh(t, deckSpawn(t.color));
-        // 내 뽑은 타일은 패 '옆'에 둔다. 거리로 띄우면 인원수에 따라 테이블 크기와 카메라가
-        // 달라져(2인은 테이블이 작아 카메라가 바짝 붙는다) 패 위로 겹쳐 보인다.
-        // 패 너비 기준으로 비켜놓으면 인원수와 무관하게 항상 옆에 선다.
-        // 자리표시가 줄 안으로 들어가 패 '위'가 비었으므로 거기에 띄운다.
-        // 테이블 가운데로 보내면 덱 더미와 겹치므로 내 자리 바로 위에 둔다.
-        const pos = st.d.clone().multiplyScalar(st.Rs - (pi === 0 ? 0 : 2.4));
+        m.visible = rack.visible;
+        // 높은 시점에서 뽑은 타일이 내 패를 가리지 않게 안쪽에 띄운다.
+        const pos = st.center.clone().addScaledVector(st.d, pi === 0 ? (compact && s.n >= 4 ? -1.25 : 0) : -2.4);
         pos.y = pi === 0 ? 0.14 + TH * sc * (compact ? 1.9 : 2.15) : 1.6;
         // 위로 띄우면 카메라에 가까워져 커 보인다. 패와 같은 크기로 보이도록 조금 줄인다.
         Object.assign(m.userData, { tgt: pos, scT: pi === 0 ? sc * 0.82 : 0.8, tiltT: pi === 0 ? -0.42 : -0.55, pi, idx: -1, pick: null });
@@ -333,20 +403,17 @@ function createBoard3D(prefix = '') {
 
     // 사라진 타일 정리 (판이 바뀌거나 사람이 나간 경우)
     tileMeshes.forEach((m, id) => { if (!live.has(id)) { tileGroup.remove(m); tileMeshes.delete(id); } });
-    openNumbers.forEach((label,id) => {
-      if (!publicFaces.has(id)) { label.remove(); openNumbers.delete(id); }
-    });
 
     slotSprites.forEach(sp => scene.remove(sp)); slotSprites = [];
     const me = s.players[0];
-    if (me && me.pending && (s.slots || []).length) {
+    if ((focus == null || focus === 0) && me && me.pending && (s.slots || []).length) {
       const st = seats[0];
       s.slots.forEach(idx => {
         if (myRowX[idx] === undefined) return;
         const m = new THREE.Mesh(tileGeo, ghostMat());
         m.renderOrder = 2;
         m.scale.setScalar(myRowSc * 0.98);
-        m.position.copy(st.d).multiplyScalar(st.Rs).addScaledVector(st.r, myRowX[idx]);
+        m.position.copy(st.center).addScaledVector(st.r, myRowX[idx]);
         m.position.y = 0.14 + TH * myRowSc * 0.92 / 2 * Math.cos(0.42);
         m.rotation.order = 'YXZ'; m.rotation.y = st.th; m.rotation.x = -0.42;
         m.userData.pick = { type: 'slot', idx };
@@ -357,18 +424,17 @@ function createBoard3D(prefix = '') {
     ['black', 'white'].forEach(c => {
       const cnt = (s.decks && s.decks[c]) || 0, m = deckMeshes[c]; if (!m) return;
       const h = Math.max(0.02, cnt * 0.075);
-      m.scale.y = h; m.position.y = h / 2; m.visible = cnt > 0;
+      m.scale.y = h; m.position.y = h / 2; m.visible = cnt > 0 && focus == null;
       const el = document.getElementById(prefix + 'b3d-dl-' + c);
       if (el) el.textContent = (c === 'black' ? '검은 ' : '흰 ') + cnt;
-      const can = !!s.canDraw && cnt > 0;
+      const can = !!s.canDraw && m.visible;
       el?.classList.toggle('available',can && !prefix);
-      m.material.emissive.setHex(can ? 0x8a6a10 : 0x000000);
+      m.material.emissive.setHex(can ? 0x090805 : 0x000000);
       m.userData.pick = can ? { type: 'deck', color: c } : null;
       if (can) picks.push(m);
     });
 
     pickables = picks;
-    renderLabels();
     wake();
   }
 
@@ -384,6 +450,12 @@ function createBoard3D(prefix = '') {
       const el = document.getElementById(prefix + 'b3d-pl-' + pi); if (!el) return;
       const dead = isDead(p), turn = !S.over && S.turn === pi;
       el.className = 'b3d-pl' + (turn ? ' turn' : '') + (dead ? ' dead' : '');
+      if (!prefix) {
+        el.innerHTML = '<b>' + esc(p.name) + '</b>';
+        el.setAttribute('aria-label', p.name + ' 패 확대');
+        el.setAttribute('aria-pressed', String(focus === pi));
+        return;
+      }
       el.style.background = labelMode === 'chip' ? SEAT_COLORS[pi % 6] : '';
       if (labelMode === 'chip') { el.textContent = [...(p.name || '?')][0]; return; }
       const team = p.team ? `<span class="b3d-tag t${esc(p.team)}">팀 ${esc(p.team)}</span>` : '';
@@ -398,7 +470,7 @@ function createBoard3D(prefix = '') {
       const result = p.result || (dead ? '탈락' : '');
       const count = hiddenCount(p)+'/'+(p.hand || []).length;
       const detail = esc(result || '미공개 '+count);
-      if (compact && !prefix) {
+      if (!prefix) {
         return `<button type="button" data-seat="${pi}" class="${turn?'turn':''}" aria-pressed="${focus===pi}"
           aria-label="${esc(p.name)} 패 확대 · ${turn?'현재 차례 · ':''}${detail}">${dot}<b>${esc(p.name)}</b>${team}${esc(result || count)}</button>`;
       }
@@ -408,25 +480,40 @@ function createBoard3D(prefix = '') {
   }
   function updateLabels() {
     if (!S || builtN !== S.n) return;
-    openNumbers.forEach((label,id) => {
-      const m = tileMeshes.get(id);
-      label.hidden = m.rotation.x > -1.38;
-      if (label.hidden) return;
-      label.classList.toggle('close-up',focus === m.userData.pi);
-      const q = project(m.position);
-      label.style.left = q.x+'px';
-      label.style.top = q.y+'px';
-    });
+    const middle = project(new V3(0, 0, -.18 * depth)).y;
+    const frontView = focus == null && Math.abs(cam.az) < .1;
     S.players.forEach((p, pi) => {
       const el = document.getElementById(prefix + 'b3d-pl-' + pi); if (!el) return;
       el.style.visibility = focus == null ? '' : 'hidden';
       const st = seats[pi];
       // 내 이름표는 패 위가 아니라 패 앞(화면 아래)에 둔다. 위에 두면 내 타일 숫자를 가린다.
       let a;
-      if (labelMode === 'chip') {   // 받침대 오른쪽 끝(그 사람 기준) 탁자 위
-        a = st.d.clone().multiplyScalar(st.Rs).addScaledVector(st.r, racks[pi].scale.x / 2 + 0.55); a.y = 0.1;
+      if (!prefix && focus == null) {
+        const side = Math.abs(st.d.x) > .1;
+        const anchor = st.center.clone();
+        if (side) anchor.addScaledVector(st.r, Math.sign(st.d.x) * racks[pi].scale.x / 2);
+        anchor.y = pi ? 1.55 : 0;
+        const q = project(anchor), w = appEl.clientWidth, h = appEl.clientHeight;
+        const hw = el.offsetWidth / 2 + 6;
+        let x = side ? q.x + Math.sign(st.d.x)*11 : q.x;
+        let y = q.y + (pi ? -22 : 30);
+        if (frontView && side && !compact) {
+          const outside = project(st.center.clone().addScaledVector(st.d, 2.4));
+          x = outside.x + Math.sign(st.d.x)*hw;
+          y = outside.y;
+        } else if (frontView && side && st.d.z > .1) {
+          if (S.n === 6) y = middle;
+          if (S.n === 5) y -= 15;
+        }
+        el.style.left = Math.min(Math.max(x,hw),w-hw)+'px';
+        el.style.top = Math.min(Math.max(y,compact ? 16 : 71), h-16)+'px';
+        return;
+      }
+      if (labelMode === 'chip') {
+        a = st.center.clone().addScaledVector(st.r, racks[pi].scale.x / 2 + .55);
+        a.y = .1;
       } else {
-        a = st.d.clone().multiplyScalar(pi === 0 ? st.Rs + 1.6 : st.Rs + 1.15);
+        a = st.center.clone().addScaledVector(st.d, pi === 0 ? 1.6 : 1.15);
         a.y = pi === 0 ? 0.35 : 1.15;
       }
       const q = project(a), W = appEl.clientWidth, hw = el.offsetWidth / 2 + 4;
@@ -436,7 +523,7 @@ function createBoard3D(prefix = '') {
       const m = deckMeshes[c]; if (!m) return;
       const q = project(labelMode === 'top' ? new V3(m.position.x, m.position.y + m.scale.y / 2 + 0.55, 0.9) : new V3(m.position.x, 0.02, 1.25));
       const el = document.getElementById(prefix + 'b3d-dl-' + c);
-      if (el) { el.hidden = focus != null; el.style.left = q.x + 'px'; el.style.top = q.y + 'px'; }
+      if (el) { el.hidden = focus != null || (!prefix && !m.visible); el.style.left = q.x + 'px'; el.style.top = q.y + 'px'; }
     });
   }
 
@@ -488,13 +575,15 @@ function createBoard3D(prefix = '') {
     return closest;
   }
   function bindInput() {
-    labelsEl.addEventListener('click', e => {
+    function selectSeat(e) {
       const button = e.target.closest('button[data-seat]');
       if (button) {
         const index = Number(button.dataset.seat);
         focusSeat(focus === index ? null : index);
       }
-    });
+    }
+    labelsEl.addEventListener('click', selectSeat);
+    if (panelsEl !== labelsEl) panelsEl.addEventListener('click', selectSeat);
     canvas.addEventListener('pointerdown', e => {
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false });
@@ -528,7 +617,7 @@ function createBoard3D(prefix = '') {
     canvas.addEventListener('wheel', e => {
       e.preventDefault(); zoom = THREE.MathUtils.clamp(zoom * (e.deltaY > 0 ? 1.08 : 0.92), 0.55, 1.5); fitCamera();
     }, { passive: false });
-    window.addEventListener('resize', resize);
+    window.addEventListener('resize', () => resize());
     // 아이폰은 화면을 돌릴 때 resize를 화면이 다 바뀌기 전에 보내 판이 예전 크기로 남았다. 판 영역 크기가 실제로 바뀌면 다시 잰다.
     if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(appEl);
   }
@@ -538,6 +627,7 @@ function createBoard3D(prefix = '') {
     mount(opts) {
       if (renderer) return;
       canvas = opts.canvas; appEl = opts.app; labelsEl = opts.labels;
+      panelsEl = opts.panels || labelsEl;
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -557,7 +647,7 @@ function createBoard3D(prefix = '') {
     update(state) {
       if (focus != null && (state.over || state.n !== S.n || state.turn !== S.turn ||
           state.players[0]?.pending?.id !== S.players[0]?.pending?.id)) focusSeat(null);
-      S = state; resize(); sync3D();
+      S = state; resize(false); sync3D();
     },
     setGuide(actor) {
       if (guide) scene.remove(guide.root);
@@ -571,7 +661,7 @@ function createBoard3D(prefix = '') {
     },
     onPick(fn) { pickCb = fn; },
     onFocus(fn) { focusChanged = fn; },
-    resetCam() { focusSeat(null); cam.az = 0; cam.pol = 0.92; zoom = 1; fitCamera(); },
+    resetCam() { focusSeat(null); cam.az = 0; cam.pol = defaultPol; zoom = 1; fitCamera(); },
     setFit(f) { fit = f; fitCamera(); },
     setLabelMode(m) { labelMode = m; if (labelsEl) labelsEl.dataset.mode = m; if (S) sync3D(); },
     setGlyph(g) {

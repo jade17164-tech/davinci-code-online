@@ -5,19 +5,143 @@
 #join-error:not(:empty) { margin-top:12px; color:#ffd2aa; font-size:14px }
 #my-hand-title { font-size:14px; margin:4px 0 }
 #table-view { display:none }
+.turn-action { display:none }
 #board3d-labels .b3d-dl { padding:3px 6px }
 .b3d-dl[hidden] { display:none }
-.open-number:not([hidden]) {
-  display:grid; place-items:center; pointer-events:none; position:absolute; transform:translate(-50%,-50%);
-  font:bold 17px/1 Georgia,serif; width:24px; height:24px; border-radius:7px;
-  border:1px solid #efad70; color:#191316; background:#fff6db; box-shadow:0 2px 3px #1609007a;
+/* 한 줄에 방 정보와 자주 쓰는 조작을 두고, 상세 정보는 필요할 때만 펼친다. */
+#game-more,#game-people,.feed-tabs svg { display:none }
+#game-options { display:contents }
+body.in-game.board3d #game-screen {
+  --edge:max(12px,env(safe-area-inset-right));
+  --bar-top:max(6px,env(safe-area-inset-top));
+  --bar-end:calc(var(--bar-top) + 50px);
+  --panel:#073931;
+  --hairline:1px solid #98d5bd40;
+  --ink:#e0f3e9;
+  --accent:#ffdf94;
+  font-family:system-ui,sans-serif;
 }
-.open-number.black { background:#19191f; color:#fff5de }
-.open-number.close-up:not([hidden]) { width:32px; height:31px; font-size:23px }
+body.in-game.board3d h1, body.in-game.board3d #turn-edge { display:none }
+body.in-game.board3d #board3d-wrap { background:radial-gradient(ellipse at 50% 44%,#135542,#05342e 62%,#021d1b) }
+body.in-game.board3d #game-head {
+  position:fixed; inset:var(--bar-top) var(--edge) auto max(14px,env(safe-area-inset-left));
+  margin:0; height:50px; gap:4px; z-index:30; padding-bottom:6px;
+  border-bottom:1px solid #c6d7af26; justify-content:start;
+}
+body.in-game.board3d #game-head :is(#ai-badge,#room-code-tag) {
+  margin-right:auto; border:0; background:none; padding:0; color:var(--accent); white-space:nowrap;
+}
+body.in-game.board3d #room-code-tag { font-size:0 !important }
+body.in-game.board3d #room-code-tag span { font:600 13px system-ui,sans-serif; color:#b2d3c5; margin-right:7px; vertical-align:middle }
+body.in-game.board3d #display-room-code { color:var(--accent) !important; font:700 20px Georgia,serif; letter-spacing:2px; vertical-align:middle }
+body.in-game.board3d :is(#game-head button,.feed-tabs button,#table-view,#b3d-sb button) {
+  display:flex; align-items:center; justify-content:center; gap:6px; margin:0; padding:0 10px;
+  min-height:44px; min-width:44px; background:none; border:0; border-radius:12px;
+  font:650 14px/1.3 system-ui,sans-serif; color:var(--ink); box-shadow:none; text-shadow:none;
+  white-space:nowrap; cursor:pointer; touch-action:manipulation;
+}
+body.in-game.board3d :is(#game-head,.feed-tabs) svg {
+  display:block; width:20px; height:20px; fill:none; stroke:currentColor;
+  stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
+}
+body.in-game.board3d #game-head :is(#game-people,#game-more) { padding:0 6px; gap:5px }
+body.in-game.board3d #game-more { border:var(--hairline); color:var(--accent); background:#05292391 }
+body.in-game.board3d #game-screen button:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+body.in-game.board3d #game-head button[aria-expanded=true],
+body.in-game.board3d #feed:not(.folded) .feed-tabs button.on { color:var(--accent); background:#235b4e }
+body.in-game.board3d #feed, body.in-game.board3d #game-options, body.in-game.board3d #b3d-sb {
+  inset:calc(var(--bar-end) + 6px) var(--edge) auto auto; width:min(352px,calc(100vw - 2 * var(--edge)));
+  max-height:calc(100dvh - var(--bar-end) - 20px); overflow:auto; z-index:32;
+  color:var(--ink); background:var(--panel); border:var(--hairline); border-radius:17px; padding:6px;
+  box-shadow:0 14px 32px #00151080; pointer-events:auto;
+}
+body.in-game.board3d #feed { position:fixed; margin:0 }
+body.in-game.board3d #feed.folded {
+  inset:var(--bar-top) calc(var(--edge) + 102px) auto auto;
+  padding:0; border:0; background:none; box-shadow:none; overflow:visible;
+}
+#feed.folded #feed-fold { display:none }
+body.ai-game.in-game.board3d #feed [data-feed="chat"] { display:none }
+#feed:not(.folded) #feed-fold { margin-left:auto }
+#feed #log-history,#feed #game-chat { padding:9px }
+#feed #log-history .log-entry { font-size:14px }
+#feed #log-history:empty::before { content:"아직 추리 기록이 없어요."; display:block; padding:12px; color:#b9d8cc; font:500 14px system-ui; text-align:center }
+#feed #chat-badge { top:0; right:0 }
+#board-shade { position:fixed; inset:var(--bar-end) 0 0; z-index:26; background:#00161059 }
+body.in-game.board3d #game-options,body.in-game.board3d #b3d-sb { display:none }
+body.in-game.board3d #game-options { position:fixed; width:198px }
+body.in-game.board3d #game-screen[data-panel="game-more"] #game-options,
+body.in-game.board3d #game-screen[data-panel="game-people"] #b3d-sb { display:grid; gap:2px }
+body.in-game.board3d #game-options button, body.in-game.board3d #b3d-sb button { justify-content:start; gap:10px; width:100%; padding:0 14px }
+body.in-game.board3d #game-options #reset-game-btn { color:#ffbfa9; border-top:var(--hairline); border-radius:0 0 10px 10px }
+#sfx-toggle::after {
+  content:""; display:inline-block; width:35px; height:21px; margin-left:auto; border-radius:20px;
+  background:radial-gradient(circle at 10px center,#fff 7px,transparent 8px),#536e67;
+}
+#sfx-toggle[aria-checked=true]::after { background:radial-gradient(circle at 25px center,#153d34 7px,transparent 8px),#ffdc8e }
+#board-panels { display:none }
+body.in-game.board3d #board-panels { display:contents }
+body.in-game.board3d #b3d-sb { position:fixed; width:min(288px,calc(100% - 2 * var(--edge))) }
+body.in-game.board3d #b3d-sb button b { color:inherit; max-width:none; overflow:hidden; text-overflow:ellipsis; margin-right:auto }
+#b3d-sb .b3d-dot { flex:none; margin:0 }
+#b3d-sb .turn::before { content:none }
+body.in-game.board3d #b3d-sb .turn { color:var(--accent); background:#255346 }
+body.in-game.board3d #b3d-sb button[aria-pressed=true] { box-shadow:inset 0 0 0 1px var(--accent) }
+body.in-game.board3d #table-view[hidden] { display:none }
+body.in-game.board3d #table-view:not([hidden]) {
+  position:fixed; z-index:20; top:calc(var(--bar-end) + 5px); left:var(--edge);
+  background:#052923; color:var(--accent); border:var(--hairline);
+}
+body.in-game.board3d #table-view::before { content:"‹"; font:22px/1 system-ui }
+#seat-caption:not([hidden]) {
+  position:fixed; z-index:18; left:calc(var(--edge) + 102px); top:calc(var(--bar-end) + 5px);
+  font:700 15px/44px system-ui,sans-serif; color:var(--accent);
+  max-width:45vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 4px #021612;
+}
+body.in-game.board3d #turn-steps,body.in-game.board3d #status-message {
+  background:#042923f5; border:var(--hairline); border-radius:14px; color:var(--ink);
+  font-family:system-ui,sans-serif; text-shadow:none; padding:10px 15px;
+}
+body.in-game.board3d #turn-steps.mine { border-color:#d9be7c73 }
+#game-screen #turn-steps .step { color:#b9d8cc }
+#game-screen #turn-steps .step.now { background:#ffdb88; color:#302512; box-shadow:none }
+body.in-game.board3d #end-turn-btn { background:#ffda88 !important; color:#38290e; border:0; text-shadow:none; border-radius:13px; min-height:46px }
+#board3d-labels .b3d-dl { background:#26160afa; font:700 12px system-ui; border:0; color:#ffe2a1 }
+#board3d-labels .b3d-pl {
+  pointer-events:auto; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  width:max-content; max-width:min(25vw,130px); height:27px; margin:0; padding:0 9px; gap:5px;
+  background:#062a25f5; color:#f4f7e9; font:650 12px/1 system-ui,sans-serif; letter-spacing:-.3px;
+  border:1px solid #b6e4ca38; border-radius:20px; text-shadow:none; box-shadow:0 2px 5px #001b1760;
+  touch-action:manipulation;
+}
+#board3d-labels .b3d-pl b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:inherit }
+#board3d-labels .b3d-pl.turn { background:#ffe19a; color:#35240d; border-color:#fff2ca; font-weight:800 }
+#board3d-labels .b3d-pl.dead { opacity:.8 }
+#board3d-labels .b3d-pl .b3d-dot { flex:none; width:6px; height:6px; margin:0 }
+#board3d-labels .b3d-pl:active { filter:brightness(1.18) }
+@media (hover:hover) {
+  body.in-game.board3d :is(#game-head,.feed-tabs,#b3d-sb) button:hover { background:#246054 }
+  #board3d-labels .b3d-pl:hover { border-color:#ffe09e }
+}
+@media (max-width:380px) {
+  body.in-game.board3d .feed-tabs button { padding-inline:6px; font-size:13px; gap:3px }
+  body.in-game.board3d #display-room-code { font-size:18px; letter-spacing:1px }
+  body.in-game.board3d #room-code-tag span { margin-right:4px }
+  #board3d-labels .b3d-pl { font-size:11px; padding:0 6px }
+}
+@media (max-width:344px) {
+  body.in-game.board3d #feed .feed-tabs button svg { display:none }
+}
+@media (orientation:landscape) and (max-height:500px) {
+  #board3d-labels .b3d-pl { height:24px; font-size:11px }
+  body.in-game.board3d #turn-steps.mine { display:none }
+  body.in-game.board3d #b3d-sb { max-height:calc(100% - var(--bar-end) - 10px) }
+}
 #board3d-labels .b3d-dl.available {
   pointer-events:auto; cursor:pointer; outline:1px solid #ffe39a; touch-action:manipulation;
 }
-#board3d-labels .b3d-dl.available:before { content:""; position:absolute; inset:-8px }
+#board3d-labels .b3d-dl.available { padding:5px 10px; box-shadow:0 2px 6px #1b11064d }
+#board3d-labels .b3d-dl.available:before { content:""; position:absolute; inset:-9px -4px }
 
 #board3d-labels.placing .b3d-dl,#guide-labels.placing .b3d-dl { visibility:hidden }
 #b3d-dl-black { transform:translate(-94%,0) }
@@ -60,97 +184,48 @@
   #guess-numgrid button { height:44px }
 }
 
-/* 모바일은 화면을 돌려도 원탁에서 바로 뽑고 배치한다. */
-@media (max-width:760px), (orientation:landscape) and (max-height:500px) {
-  body.in-game.board3d #turn-steps.mine { display:none }
-}
 @media (max-width:760px) and (orientation:portrait) {
   html:has(body.in-game.board3d),body.in-game.board3d { overflow:hidden; background:#031e1c }
   body.in-game.board3d #game-screen {
-    position:fixed; inset:0; padding:max(6px,env(safe-area-inset-top)) 0 max(10px,env(safe-area-inset-bottom));
-    display:grid; grid-template-rows:auto minmax(0,1fr); grid-template-columns:minmax(0,1fr);
+    position:fixed; inset:0; padding:var(--bar-end) 0 max(10px,env(safe-area-inset-bottom));
+    display:grid; grid-template-rows:minmax(0,1fr); grid-template-columns:minmax(0,1fr);
     color:#fff4d5; background:linear-gradient(#073a33,#021e1c);
     font:600 15px/1.4 system-ui,sans-serif; letter-spacing:-.35px;
-    --side:clamp(10px,3.8vw,20px);
   }
-  body.in-game.board3d h1, body.in-game.board3d #turn-edge { display:none }
-  body.in-game.board3d #game-head {
-    position:static; gap:4px; margin:0 var(--side); padding-bottom:6px;
-    border-bottom:1px solid #f3e0a521; justify-content:start;
-  }
-  body.in-game.board3d #game-head button, body.in-game.board3d .feed-tabs button,
-  body.in-game.board3d #table-view {
-    display:flex; align-items:center; justify-content:center; margin:0; padding:0 10px; min-height:40px;
-    font:700 14px/1.2 system-ui,sans-serif; color:#ebf6ea; border:1px solid #88d0b33d;
-    background:#00251f80; border-radius:12px; text-shadow:none; box-shadow:none; white-space:nowrap;
-  }
-  body.in-game.board3d #room-code-tag {
-    margin-right:auto; background:none; padding:0; border:none; font-size:0 !important; white-space:nowrap;
-  }
-  #room-code-tag:before { content:"방"; font-size:13px; color:#b9d8cc; margin-right:6px; vertical-align:middle }
-  #room-code-tag b { color:#ffe2a0 !important; font:700 19px Georgia,serif; letter-spacing:2px; vertical-align:middle }
-  body.in-game.board3d #game-head #reset-game-btn { color:#ffd2be }
-  #game-screen #game-head #sfx-toggle { width:40px; padding:0 }
-  #game-screen #game-head #landscape-btn { width:36px; font-size:0 }
-  #landscape-btn:before { content:"↻"; font-size:20px }
-  #game-columns { min-height:0; display:contents }
+  #game-columns { display:contents }
   #game-main-column {
     min-height:0; display:grid; grid-template-columns:minmax(0,1fr) auto;
-    grid-template-rows:54px minmax(0,1fr) auto auto;
+    grid-template-rows:46px minmax(0,1fr) auto auto;
   }
-  body.in-game.board3d #feed {
-    grid-area:1/1; align-self:start; justify-self:start; margin:6px 0 0 var(--side);
-    width:calc(100vw - 2 * var(--side)); position:relative; inset:auto; padding:0; z-index:25;
-    background:#07342f; border:0; border-radius:14px; box-shadow:0 14px 34px #001510a6;
-  }
-  body.in-game.board3d #feed.folded { width:max-content; background:transparent; box-shadow:none }
-  #feed:not(.folded) .feed-tabs button.on { background:#bcebd8; color:#032721 }
-  #feed.folded #feed-fold { display:none }
-  #feed:not(.folded) #feed-fold { margin-left:auto }
-  #feed #log-history,#feed #game-chat { padding:10px }
-  #feed #log-history .log-entry { font-size:14px }
-  body.in-game.board3d #table-view {
-    grid-area:1/2; justify-self:end; align-self:center; color:#ffe19f;
-    margin-right:var(--side); gap:6px; border-color:#ebcb784d;
-  }
-  body.in-game.board3d #table-view[hidden] { display:none }
   body.in-game.board3d #board3d-wrap {
     position:relative; inset:auto; grid-area:2/1/3/-1; min-height:0; border-radius:0;
-    background:radial-gradient(ellipse at 50% 48%,#176851,#053932 66%,transparent);
+    background:radial-gradient(ellipse at 50% 48%,#176851,#053932 62%,transparent 78%);
   }
-  body.in-game.board3d .b3d-sb {
-    inset:0 6px auto; display:flex; flex-wrap:wrap; gap:3px 10px; justify-content:center;
-    font-size:11px; background:none; border:0; padding:1px; box-shadow:none; color:#e5f4e9;
-  }
-  #board3d-labels .b3d-sb { inset-inline:10px; gap:6px; padding:0 }
-  #board3d-labels .b3d-sb button {
-    pointer-events:auto; display:flex; align-items:center; justify-content:center; flex:1 0 27%; min-width:0;
-    gap:5px; padding:5px; height:44px; color:#cbe7de; background:#032923d9;
-    font:600 12px system-ui,sans-serif; border:1px solid #80c8ad44; border-radius:12px; box-shadow:none; text-shadow:none;
-  }
-  #board3d-labels .b3d-sb button.turn { background:#194939; border-color:#d5b567; color:#ffe19a }
-  #board3d-labels .b3d-sb button[aria-pressed=true] { outline:2px solid #ffc861 }
-  #board3d-labels .b3d-sb button .b3d-dot { margin:0; flex:none }
-  #board3d-labels .b3d-sb button b { color:inherit; min-width:0; font-size:13px }
-  #board3d-labels .b3d-sb .turn:before { content:none }
-  body.in-game.board3d .b3d-sb b { max-width:21vw; vertical-align:bottom; overflow:hidden; text-overflow:ellipsis; display:inline-block; white-space:nowrap }
+  body.in-game.board3d #table-view:not([hidden]) { position:static; grid-area:1/2; align-self:center; margin-right:var(--edge) }
+  #seat-caption:not([hidden]) { position:static; grid-area:1/1; margin-left:var(--edge); text-align:left; max-width:62vw }
+  #game-main-column:has(#seat-caption:not([hidden])) :is(#turn-steps,#status-message) { visibility:hidden }
   #board3d-wrap .fx-banner { top:25%; font-size:17px; padding:6px 15px; max-width:95%; overflow:hidden; text-overflow:ellipsis }
-  #board3d-labels .b3d-dl { font-size:11px; background:#26160afb; padding:2px 6px }
-  body.in-game.board3d #turn-steps:not(.mine),body.in-game.board3d #status-message {
-    grid-area:3/1/4/-1; position:static; transform:none; background:none; border:0; box-shadow:none;
-    width:100%; max-width:none; color:#e3f3ea !important; justify-content:center; text-shadow:none; font-size:14px;
-    white-space:normal; overflow-wrap:anywhere;
+  body.in-game.board3d #turn-steps,body.in-game.board3d #status-message {
+    grid-area:1/1; position:static; transform:none; background:none; border:0; box-shadow:none;
+    padding:0 10px; width:100%; max-width:none; color:#e3f3ea !important; justify-content:center;
+    white-space:normal; overflow-wrap:anywhere; font-size:14px; align-self:center;
   }
-  body.in-game.board3d #turn-steps .step,body.in-game.board3d #turn-steps .arrow { display:none }
+  body.in-game.board3d #turn-steps .who {
+    font:700 15px system-ui,sans-serif; color:#d1eade; overflow:hidden; text-overflow:ellipsis;
+    white-space:nowrap; margin:0; max-width:100%;
+  }
+  body.in-game.board3d #turn-steps .who.me { color:var(--accent) }
+  body.in-game.board3d #turn-steps .turn-action { display:inline; font-weight:600; color:#e1f2e8 }
+  body.in-game.board3d #turn-steps.mine:has(.hint:only-child)::before { content:"시작 패 배치"; color:var(--accent); font-weight:700 }
+  body.in-game.board3d #turn-steps .who::before,body.in-game.board3d #turn-steps .who::after {
+    content:""; display:inline-block; margin:0 10px; vertical-align:3px;
+    width:22px; height:1px; background:currentColor; opacity:.45;
+  }
+  body.in-game.board3d #turn-steps :is(.step,.hint,.arrow) { display:none }
   body.in-game.board3d #action-buttons-container,body.in-game.board3d #btn-return-lobby {
-    position:static; transform:none; grid-area:4/1/5/-1; margin:10px var(--side) 0 !important; width:auto;
+    position:static; transform:none; grid-area:4/1/5/-1; margin:8px var(--edge) 0 !important; width:auto;
   }
-  body.in-game.board3d #game-screen #end-turn-btn { width:100% !important; background:#ffda88 !important; color:#38290e; font-size:16px !important; text-shadow:none; border-radius:13px }
-}
-@media (max-width:360px) and (orientation:portrait) {
-  body.in-game.board3d #game-head button { padding:0 6px; font-size:13px }
-  #room-code-tag:before { content:none }
-  #room-code-tag b { letter-spacing:1px }
+  body.in-game.board3d #game-screen #end-turn-btn { width:100% !important; font-size:16px !important }
 }
 /* 서버가 연결을 확인하기 전에는 이전 차례에 입력한 조작을 보내지 않는다. */
 #connection-wait, #connection-status {

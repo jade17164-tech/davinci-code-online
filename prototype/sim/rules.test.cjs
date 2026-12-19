@@ -14,20 +14,57 @@ function section(from, to) {
 }
 const rules = [
   section('function handleStartGame()', 'function updateGameUI('),
-  section('window.insertTileAt =', 'function evaluateTitles('),
-  section('function revealAllHandsAndTriggerGameOver(', 'function forceReturnToWaitingRoom(')
+  section('window.insertTileAt =', '</script>')
 ].join('\n');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const tile = (num, revealed = false) => ({num, color:'black', id:'b_tile_' + num, revealed});
 
+for (const logMode of ['default','beginner']) {
+  test(logMode + ' 기록은 뽑기·배치와 추리·턴을 한 번씩 남기고 중요 안내만 설정에 따라 띄운다', () => {
+    const popups = [], history = [];
+    const ctx = {logMode, lastSeenLog:null, logHistoryList:history,
+      renderLogHistory(){}, showLogModal:message => popups.push(message)};
+    vm.runInNewContext(section('function initialPlacementPending(', 'function canAct(') +
+      section('function resetLogTracking()', 'function renderLogHistory()'), ctx);
+    const start = '게임이 시작되었습니다!';
+    const hit = '달빛 곰 님이 [고래] 님의 1번째 타일을 [11](으)로 지목했습니다. 결과: 정답';
+    const miss = hit.replace('정답','실패 (턴 종료)');
+    const pass = '달빛 곰 님이 턴을 종료했습니다.';
+    const placed = '달빛 곰 님이 뽑은 타일을 배치했습니다.';
+    const room = {players:{bear:{}, whale:{unplacedPool:[tile(1)]}}};
+    ctx.handleLogUpdate(start,room);
+    ctx.handleLogUpdate('달빛 곰 님이 타일 배치 완료! 다음 타일을 배치하세요.',room);
+    ctx.handleLogUpdate('달빛 곰 님이 모든 초기 타일 배치를 완료하고 게임에 참여했습니다!',room);
+    assert.deepEqual(history,[start]);
+    room.players.whale.unplacedPool = [];
+    const logs = [
+      '고래 님이 모든 초기 타일 배치를 완료하고 게임에 참여했습니다!',
+      '달빛 곰 님이 모든 초기 타일 배치를 완료하고 게임에 참여했습니다!',
+      '달빛 곰 님이 [검은색] 타일을 뽑았습니다. 패 사이의 [ + ] 버튼을 눌러 배치하세요.',
+      placed, hit, pass, '달빛 곰 님이 [흰색] 타일을 뽑았습니다.', placed, miss
+    ];
+    for (const message of logs) {
+      ctx.handleLogUpdate(message,room);
+      ctx.handleLogUpdate(message,room); // 같은 방 상태가 다시 전달됨
+    }
+    assert.deepEqual(popups, logMode === 'default' ? [start] : []);
+    assert.deepEqual(history, [
+      start, '시작 패 배치 완료',
+      '달빛 곰 · 검은 타일 뽑기', '달빛 곰 · 뽑은 타일 배치', hit, pass,
+      '달빛 곰 · 흰 타일 뽑기', '달빛 곰 · 뽑은 타일 배치', miss
+    ]);
+  });
+}
+
 function setup(n = 2, tileSetting = 'auto', gameMode = n >= 5 ? 'expanded' : 'classic') {
   const players = {};
   for (let i = 0; i < n; i++) players['p'+i] = {name:'P'+i, team:i%2 ? 'B':'A', hand:[tile(i)]};
-  const room = {gameState:'playing', hostId:'p0', turnIndex:0, gameMode, tileSetting, players};
+  const room = {gameState:'playing', roundId:'round-1', hostId:'p0', turnIndex:0, gameMode, tileSetting, players};
   const alerts = [];
   const ctx = {
     room, alerts, duel:null, roomRef:'rooms/test', currentRoomKey:'test', myPlayerId:'p0', myNickname:'P0',
     isHost:true, isSpectator:false, isGameOverHandled:false, hasDrawnThisTurn:false,
+    lastRoomSnapshotData:room, isGuest:false, myAccountId:'u0', myStatsApplied:false,
     hasGuessedSuccessThisTurn:false, pendingPlacementTile:null, lastDrawnTileId:null,
     db:{}, ref:()=>'', alert:m=>alerts.push(m), performance,
     document:{getElementById:()=>({style:{},classList:{add(){},remove(){}}})},
@@ -36,6 +73,12 @@ function setup(n = 2, tileSetting = 'auto', gameMode = n >= 5 ? 'expanded' : 'cl
       return {val:()=>copy, exists:()=>true};
     },
     set:async (_, data) => Object.assign(room, structuredClone(data)),
+    runTransaction:async (target, fn) => {
+      assert.equal(target,ctx.roomRef);
+      const next = fn(structuredClone(room));
+      if (next) Object.assign(room, structuredClone(next));
+      return {committed:!!next};
+    },
     update:async (_, updates) => {
       for (const [key, value] of Object.entries(updates)) {
         const parts = key.replace(/^rooms\/test\//,'').split('/');
@@ -217,4 +260,169 @@ test('다음 판을 시작하면 이전 판의 정답·승리·칭호 기록 초
   await tick();
   assert.equal(g.room.gameState,'playing');
   for (const key of ['lastGuess','winningIds','titleFacts']) assert.equal(g.room[key],null);
+  assert.ok(g.room.roundId && g.room.roundId !== 'round-1');
+  assert.equal(g.getRoundResult(g.room),null);
+});
+
+test('마지막 정답을 포함해 결과를 집계하고, 탈락자는 패배·관전자는 승자 기록을 본다', async () => {
+  const g = setup();
+  Object.assign(g.room.players.p0, {correctGuessCount:1, wrongGuessCount:1, correctStreak:1, bestCorrectStreak:1});
+  g.executeGuess('p1',0,1);
+  await tick();
+  const victory = {roundId:'round-1',outcome:'win',winnerName:'P0',correct:2,wrong:1,rate:67,best:2};
+  assert.deepEqual({...g.getRoundResult(g.room)},victory);
+  assert.deepEqual({...g.getRoundResult(g.room,'p1')},{...victory,outcome:'loss',correct:0,wrong:0,rate:0,best:0});
+  assert.deepEqual({...g.getRoundResult(g.room,'watcher',true)},{...victory,outcome:'spectator'});
+});
+
+test('마지막 오답을 포함하고 정답 연속 기록의 최고치는 보존한다', async () => {
+  const g = setup();
+  Object.assign(g.room.players.p0,{correctGuessCount:3,correctStreak:3,bestCorrectStreak:3});
+  g.executeGuess('p1',0,4);
+  await tick();
+  await g.checkWinner(g.room);
+  assert.equal(g.room.players.p0.correctStreak,0);
+  assert.deepEqual({...g.getRoundResult(g.room)},
+    {roundId:'round-1',outcome:'loss',winnerName:'P1',correct:3,wrong:1,rate:75,best:3});
+});
+
+test('팀전은 탈락한 아군도 승리하고 관전자는 이긴 팀의 합계와 개인 최고 연속 수를 본다', async () => {
+  const g = setup(4,'auto','team');
+  for (const id of ['p0','p1','p2']) g.room.players[id].hand[0].revealed = true;
+  Object.assign(g.room.players.p1,{correctGuessCount:2,wrongGuessCount:1,bestCorrectStreak:2});
+  Object.assign(g.room.players.p3,{correctGuessCount:3,wrongGuessCount:2,bestCorrectStreak:1});
+  await g.checkWinner(g.room);
+  assert.equal(g.getRoundResult(g.room,'p1').outcome,'win');
+  assert.equal(g.getRoundResult(g.room,'p1').correct,2);
+  assert.equal(g.getRoundResult(g.room,'p2').outcome,'loss');
+  assert.deepEqual({...g.getRoundResult(g.room,'watcher',true)},
+    {roundId:'round-1',outcome:'spectator',winnerName:'팀 B',correct:5,wrong:3,rate:63,best:2});
+});
+
+test('관전자가 게임을 확정하지 않고 방을 떠난 사람은 생존자로 세지 않는다', async () => {
+  const g = setup();
+  g.room.players.p1.left = true;
+  g.isSpectator = true;
+  await g.checkWinner(g.room);
+  assert.ok(!g.room.isGameOver);
+  g.isSpectator = false;
+  await g.checkWinner(g.room);
+  assert.deepEqual(g.room.winningIds,['p0']);
+});
+
+test('늦은 승부 확정 요청이 이미 끝난 판이나 다른 판을 덮어쓰지 않는다', async () => {
+  for (const change of [{isGameOver:true}, {roundId:'round-2'}, {gameState:'waiting'}]) {
+    const g = setup();
+    g.room.players.p1.hand[0].revealed = true;
+    const stale = structuredClone(g.room);
+    Object.assign(g.room, change);
+    const before = structuredClone(g.room);
+    await g.checkWinner(stale);
+    assert.deepEqual(g.room,before);
+    if (!g.room.isGameOver) assert.equal(g.isGameOverHandled,false);
+  }
+});
+
+test('서버의 최신 패와 달라 취소된 승부 판정은 이후 입력을 막지 않는다', async () => {
+  const g = setup();
+  const stale = structuredClone(g.room);
+  stale.players.p1.hand[0].revealed = true;
+  await g.checkWinner(stale);
+  assert.ok(!g.room.isGameOver && g.canAct(g.room));
+  g.executeGuess('p1',0,1);
+  await tick();
+  assert.equal(g.getRoundResult(g.room).outcome,'win');
+});
+
+test('같은 계정의 두 기기, 방 갱신, 재접속에도 한 판의 승수·연승·칭호를 한 번만 반영한다', async () => {
+  const g = setup();
+  g.room.players.p0.accountId = 'u0';
+  g.room.players.p1.hand[0].revealed = true;
+  await g.checkWinner(g.room);
+  let profile = {wins:2,totalGames:9,currentWinStreak:2};
+  let calls = 0;
+  g.ref = (_,path) => path;
+  g.runTransaction = async (target, fn) => {
+    assert.equal(target,'users/u0');
+    calls++;
+    const next = fn(structuredClone(profile));
+    if (next) profile = structuredClone(next);
+    return {committed:!!next};
+  };
+  for (const guard of [{isSpectator:true},{isGuest:true},{myAccountId:'u1'}]) {
+    await Object.assign(g,{isSpectator:false,isGuest:false},guard).applyMyOwnStats(g.room);
+  }
+  assert.equal(calls,0);
+  g.myAccountId = 'u0';
+  await g.applyMyOwnStats(g.room);
+  await g.applyMyOwnStats(g.room);
+  assert.equal(calls,1);
+  g.myStatsApplied = false;
+  await g.applyMyOwnStats(g.room);
+  assert.equal(calls,2);
+  assert.equal(profile.totalGames,10);
+  assert.equal(profile.wins,3);
+  assert.equal(profile.currentWinStreak,3);
+  assert.equal(profile.titles.win_streak_3,true);
+  assert.equal(profile.titles.games_10,true);
+  const next = setup();
+  next.room.roundId = 'round-2';
+  next.room.players.p0.accountId = 'u0';
+  next.room.players.p0.hand[0].revealed = true;
+  await next.checkWinner(next.room);
+  await g.applyMyOwnStats(next.room);
+  await g.applyMyOwnStats(g.room);
+  assert.equal(profile.totalGames,11);
+  assert.equal(profile.wins,3);
+  assert.equal(profile.currentWinStreak,0);
+  assert.equal(profile.currentLoseStreak,1);
+});
+
+test('재대결 요청은 중복 없이 방장에게만 전달되고 관전자는 요청할 수 없다', async () => {
+  const g = setup();
+  g.room.players.p1.hand[0].revealed = true;
+  await g.checkWinner(g.room);
+  g.myPlayerId = 'watch';
+  g.isSpectator = true;
+  await g.forceReturnToWaitingRoom(true,'round-1');
+  assert.equal(g.room.rematch,undefined);
+  g.myPlayerId = 'p1';
+  g.isSpectator = false;
+  await g.forceReturnToWaitingRoom(true,'round-1');
+  await g.forceReturnToWaitingRoom(true,'round-1');
+  assert.deepEqual(g.room.rematch,{p1:'round-1'});
+  assert.equal(g.room.isGameOver,true);
+  g.myPlayerId = 'p0';
+  await g.forceReturnToWaitingRoom(true,'round-1');
+  const {roundId,players} = g.room;
+  assert.notEqual(roundId,'round-1');
+  assert.equal(g.room.gameState,'playing');
+  assert.equal(g.room.isGameOver,false);
+  assert.equal(g.room.rematch,null);
+  assert.equal(g.room.titleFacts,null);
+  assert.equal(players.p0.hand.length,1);
+  assert.equal(players.p0.unplacedPool.length,3);
+  // 다음 판이 시작된 후에 온 이전 판 복귀/재시작도 무시한다.
+  const active = structuredClone(g.room);
+  await g.forceReturnToWaitingRoom(false,'round-1');
+  await g.forceReturnToWaitingRoom(true,'round-1');
+  assert.deepEqual(g.room,active);
+});
+
+test('한 명만 남았을 때 재시작 차단, 복귀하면 나간 사람과 이전 판의 패만 정리', async () => {
+  const g = setup();
+  g.room.players.p1.left = true;
+  g.room.spectators = {watch:{name:'관전'}};
+  g.room.inviteId = 'same-room';
+  await g.checkWinner(g.room);
+  assert.match(await g.forceReturnToWaitingRoom(true,'round-1'),/1명 더/);
+  assert.equal(g.room.isGameOver,true);
+  await g.forceReturnToWaitingRoom(false,'round-1');
+  assert.equal(g.room.gameState,'waiting');
+  assert.equal(g.room.players.p1,undefined);
+  assert.equal(g.room.players.p0.hand,undefined);
+  assert.equal(g.room.spectators.watch.name,'관전');
+  assert.equal(g.room.inviteId,'same-room');
+  assert.equal(g.room.roundId,null);
+  assert.equal(g.room.winningIds,null);
 });
