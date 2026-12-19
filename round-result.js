@@ -146,7 +146,7 @@ export function createRoundResult({sound, act}) {
     el('title').textContent = observer ? '관전 종료' : win ? '승리!' : '아쉬운 패배';
     const team = data.gameMode==='team';
     const winner = winnerName ? winnerName+' 승리' : '경기 종료';
-    el('caption').textContent = ai ? mode+' · '+(win?'AI를 이겼어요!':'다시 도전해 볼까요?') :
+    el('caption').textContent = ai ? mode+' · '+(win?'AI를 이겼어요!':winner) :
       mode+' · '+(win && !team ? '마지막까지 살아남았어요!' : winner);
     el('stats-title').textContent = observer ? (team?'승리 팀 기록':'승자의 기록') : '이번 판 내 기록';
     el('correct').textContent = correct+'회';

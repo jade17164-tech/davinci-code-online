@@ -662,7 +662,7 @@ body.in-lobby .game-container { max-width: 440px; }
 <link rel="stylesheet" href="play.css?v=seats3">
 <link rel="stylesheet" href="invite.css?v=1">
 <link rel="stylesheet" href="friends.css?v=1">
-<link rel="stylesheet" href="ai.css?v=1">
+<link rel="stylesheet" href="ai.css?v=2">
 <link rel="stylesheet" href="round-result.css?v=1">
 </head>
 <body>
@@ -761,7 +761,7 @@ body.in-lobby .game-container { max-width: 440px; }
       </div>
       <button type="button" id="open-ai" aria-haspopup="dialog">
         <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 7V3m-2 0h4M2 12v4m20-4v4M8 12v2m8-2v2M10 17h4"/><rect x="4" y="7" width="16" height="14" rx="5"/></svg>
-        AI 대전 <small>혼자서 바로 시작</small>
+        AI 대전 <small>혼자서 2~4인전</small>
         <svg class="room-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
       </button>
       <section class="open-rooms" aria-labelledby="open-heading">
@@ -1188,7 +1188,14 @@ body.in-lobby .game-container { max-width: 440px; }
 <dialog id="ai-dialog" aria-labelledby="ai-title" aria-describedby="ai-desc">
   <button type="button" id="close-ai" aria-label="AI 대전 닫기">×</button>
   <h2 id="ai-title">AI 대전</h2>
-  <p id="ai-desc">난이도를 누르면 1대1 대전이 시작돼요.</p>
+  <p id="ai-desc">인원을 고른 뒤 난이도를 누르면 시작해요.</p>
+  <fieldset class="ai-seats">
+    <legend>참가 인원</legend>
+    <label><input type="radio" name="ai-count" value="2" checked><span>2인<small>나 + AI 1명</small></span></label>
+    <label><input type="radio" name="ai-count" value="3"><span>3인<small>나 + AI 2명</small></span></label>
+    <label><input type="radio" name="ai-count" value="4"><span>4인<small>나 + AI 3명</small></span></label>
+  </fieldset>
+  <h3>난이도</h3>
   <button type="button" data-ai="easy"><i aria-hidden="true"></i><b>초급</b><span>한 번 맞히면 차례를 넘겨요</span></button>
   <button type="button" data-ai="normal"><i aria-hidden="true"></i><b>중급</b><span>후보가 적은 타일부터 노려요</span></button>
   <button type="button" data-ai="hard"><i aria-hidden="true"></i><b>고급</b><span>조커까지 고려해 연속 추리해요</span></button>
@@ -1206,8 +1213,8 @@ body.in-lobby .game-container { max-width: 440px; }
 <script src="board3d.js?v=seats3"></script>
 <script type="module">
 import { createRoomInvite, newInviteId, seatInvitee } from './invite.js?v=3';
-import { newDuel, playMove, botAction, botView, levels } from './ai.js?v=2';
-import { createRoundResult, playRoundChord } from './round-result.js?v=1';
+import { newDuel, playMove, botAction, botView, levels } from './ai.js?v=3';
+import { createRoundResult, playRoundChord } from './round-result.js?v=2';
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getDatabase, ref, set, onValue, update, get, remove, push, onDisconnect, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import { createPresence, offlineSince, roomAfterExit } from './presence.js?v=2';
@@ -3095,8 +3102,9 @@ document.getElementById('close-ai').onclick = () => aiDialog.close();
 for (const button of aiDialog.querySelectorAll('[data-ai]')) {
   button.onclick = () => {
     if (!myAccountId || roomRef || duel || lobbyScreenEl.classList.contains('hidden')) return;
+    const count = Number(aiDialog.querySelector('input[name="ai-count"]:checked').value);
     aiDialog.close();
-    startDuel(newDuel(button.dataset.ai,dealGame,legalSlotsFor));
+    startDuel(newDuel(button.dataset.ai,dealGame,legalSlotsFor,count));
   };
 }
 
@@ -3124,7 +3132,9 @@ function startDuel(match) {
   document.body.classList.add('ai-game');
   const badge = document.getElementById('ai-badge');
   badge.hidden = false;
-  badge.textContent = 'AI · ' + levels[duel.level];
+  const count = Object.keys(duel.players).length;
+  aiDialog.querySelector(`input[name="ai-count"][value="${count}"]`).checked = true;
+  badge.textContent = count+'인 · '+levels[duel.level]+' AI';
   document.getElementById('btn-return-lobby').style.display = 'none';
   gameScreenEl.classList.remove('hidden');
   paintDuel();
@@ -3134,7 +3144,8 @@ function paintDuel() {
   try { sessionStorage.setItem(aiStorageKey,JSON.stringify({account:myAccountId,match:duel})); } catch {}
   updateGameUI(duel);
   if (duel.isGameOver) {
-    const result = duel.winningIds[0] === 'human' ? '승리했어요!' : 'AI가 이겼어요';
+    const winner = duel.winningIds[0];
+    const result = winner === 'human' ? '승리했어요!' : duel.players[winner].name+' 승리!';
     document.getElementById('status-message').textContent = result;
   }
   scheduleBot();
@@ -3148,13 +3159,18 @@ function duelMove(who,action) {
 
 function scheduleBot() {
   clearTimeout(botTimer);
-  if (!duel || duel.isGameOver || duel.turnIndex !== 1 || document.hidden || confirmDialog.open) return;
-  const bot = duel.players.bot;
-  const showResult = bot.turn?.hit || (!bot.turn && duel.lastGuess?.by === 'human');
-  const delay = bot.unplacedPool.length ? 650 : showResult ? 2400 : 1250;
+  if (!duel || duel.isGameOver || document.hidden || confirmDialog.open) return;
+  const match = duel;
+  const id = Object.keys(match.players)[match.turnIndex];
+  if (!id || id === 'human') return;
+  const bot = match.players[id];
+  const watching = match.players.human.hand.every(t=>t.revealed);
+  const showResult = bot.turn?.hit || (!bot.turn && match.lastGuess?.right === false);
+  const delay = watching ? 550 : bot.unplacedPool.length ? 650 : showResult ? 2400 : 1100;
   botTimer = setTimeout(() => {
-    if (document.hidden || confirmDialog.open || !duel || duel.turnIndex !== 1 || duel.isGameOver) return;
-    duelMove('bot',botAction(botView(duel),legalSlotsFor));
+    if (document.hidden || confirmDialog.open || duel !== match || match.isGameOver ||
+        Object.keys(match.players)[match.turnIndex] !== id) return;
+    duelMove(id,botAction(botView(match,id),legalSlotsFor));
   },delay);
 }
 document.addEventListener('visibilitychange',scheduleBot);
@@ -3523,7 +3539,7 @@ function updateGameUI(data) {
     document.getElementById('log-modal').classList.add('hidden');
     if (!guessModal.classList.contains('hidden')) closeGuess();
     document.getElementById('btn-return-lobby').textContent = '결과 다시 보기';
-    const mode = duel ? levels[duel.level]+' AI 대전' : ROOM_MODES[data.gameMode] || '개인전';
+    const mode = duel ? playerIds.length+'인 '+levels[duel.level]+' AI' : ROOM_MODES[data.gameMode] || '개인전';
     roundResult.show(data,myPlayerId,getRoundResult(data),mode,!!duel);
   }
   if (!duel && !data.isGameOver) checkWinner(data);
@@ -3696,7 +3712,7 @@ const roundResult = createRoundResult({
   sound:Sfx.result,
   act(replay,id) {
     if (!duel) return forceReturnToWaitingRoom(replay,id);
-    if (replay) startDuel(newDuel(duel.level,dealGame,legalSlotsFor));
+    if (replay) startDuel(newDuel(duel.level,dealGame,legalSlotsFor,Object.keys(duel.players).length));
     else leaveDuel();
   }
 });
@@ -4052,7 +4068,7 @@ function openGuess(data,targetPlayerId,tileIdx) {
 }
 
 function executeGuess(targetPlayerId, tileIdx, guessedNum) {
-  if (duel) return duelMove('human',{type:'guess',idx:tileIdx,num:guessedNum});
+  if (duel) return duelMove('human',{type:'guess',target:targetPlayerId,idx:tileIdx,num:guessedNum});
   const origin = roomRef;
   withRoom((snapshot) => {
     const data = snapshot.val();

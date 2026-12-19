@@ -11,6 +11,116 @@ const { dealGame, legalSlotsFor } = rules;
 const tile = (num, color='black',revealed=false) => ({num,color,revealed,id:color+num});
 const open = (n,c) => tile(n,c,true);
 
+test('인원은 나를 포함해 2~4명이고 기존 대전은 둘이서 시작한다',()=>{
+  assert.deepEqual(Object.keys(newDuel('easy',dealGame,legalSlotsFor).players),['human','bot']);
+  for(const n of [1,5,2.5,'4']) assert.throws(()=>newDuel('hard',dealGame,legalSlotsFor,n));
+  for(const n of [2,3,4]){
+    const r=newDuel('normal',dealGame,legalSlotsFor,n);
+    const people=Object.values(r.players);
+    assert.equal(people.length,n);
+    assert.equal(new Set(people.map(p=>p.name)).size,n);
+    assert.equal(people[0].unplacedPool.length,3);
+    assert.ok(people.slice(1).every(p=>!p.unplacedPool.length&&p.hand.length===4));
+    assert.equal(r.blackDeck.length+r.whiteDeck.length,26-4*n);
+  }
+});
+
+function endgame(){
+  const r=newDuel('hard',dealGame,legalSlotsFor,4);
+  r.whiteDeck=[];r.blackDeck=[];
+  for(const [i,p] of Object.values(r.players).entries()){
+    p.hand=[tile(i)];p.unplacedPool=[];
+  }
+  return r;
+}
+test('4인전은 선택한 상대만 공개하고 탈락자를 건너뛰어 마지막 1명까지 진행한다',()=>{
+  const r=endgame();
+  const guess=(who,target,num)=>playMove(r,who,{type:'guess',target,idx:0,num},legalSlotsFor);
+  for(const id of [undefined,'human','bogus','constructor'])assert.equal(guess('human',id,0),false);
+  assert.ok(guess('human','bot2',2));
+  assert.equal(r.lastGuess.target,'bot2');
+  assert.equal(r.players.bot.hand[0].revealed,false);
+  assert.equal(r.isGameOver,false);
+  assert.equal(guess('human','bot2',2),false);
+  assert.ok(playMove(r,'human',{type:'pass'},legalSlotsFor));
+  assert.ok(guess('bot','human',9));
+  assert.equal(r.turnIndex,3);
+  assert.equal(r.isGameOver,false);
+  assert.ok(guess('bot3','human',0));
+  assert.deepEqual(r.winningIds,['bot3']);
+  assert.equal(r.players.bot3.correctGuessCount,1);
+});
+test('사람이 먼저 탈락하면 남은 AI가 끝까지 대전하고 한 명만 승리한다',()=>{
+  const r=endgame();
+  const guess=(who,target,num)=>playMove(r,who,{type:'guess',target,idx:0,num},legalSlotsFor);
+  assert.ok(guess('human','bot3',9));
+  assert.equal(r.isGameOver,false);
+  assert.deepEqual(r.players.bot3.hand[0].misses,[9]);
+  assert.ok(guess('bot','bot2',2));
+  assert.ok(playMove(r,'bot',{type:'pass'},legalSlotsFor));
+  assert.equal(r.turnIndex,3);
+  assert.ok(guess('bot3','bot',9));
+  assert.deepEqual(r.winningIds,['bot']);
+});
+test('AI끼리도 숨은 숫자나 ID를 공유하지 않고 모든 자리의 공개 단서를 사용한다',()=>{
+  const r=endgame();
+  r.players.bot.hand=[open(10),open(-1)];
+  r.players.human.hand=[tile(1,'white')];
+  r.players.bot3.hand=[open(9),tile(11)];
+  const view=botView(r,'bot2');
+  assert.equal(view.mine[0].num,2);
+  for(const id of ['human','bot3']){
+    const secret=r.players[id].hand.at(-1);
+    secret.id='private';secret.num=5;
+  }
+  assert.deepEqual(botView(r,'bot2'),view);
+  assert.deepEqual(botAction(view,legalSlotsFor,()=>0),{type:'guess',target:'bot3',idx:1,num:11});
+});
+test('고급은 한 색만 숨겨진 경우 단서를 얻을 수 있는 더미를 고른다',()=>{
+  const view={level:'hard',mine:[],black:4,white:2,opponent:[open(3),{color:'white'}]};
+  assert.deepEqual(botAction(view,legalSlotsFor,()=>0),{type:'draw',color:'white'});
+});
+test('고급은 연속 추리 후보가 셋이면 도전하고 넷으로 늘면 차례를 넘긴다',()=>{
+  const view={level:'hard',mine:Array.from({length:10},(_,n)=>tile(n-1)),
+    turn:{hit:true},black:2,white:3,opponent:[{color:'black'}]};
+  assert.equal(botAction(view,legalSlotsFor,()=>0).type,'guess');
+  view.mine.pop();
+  assert.equal(botAction(view,legalSlotsFor,()=>0).type,'pass');
+});
+
+for(const n of [3,4]) for(const level of ['easy','normal','hard']){
+  test(n+'인 '+level+' 매 수 복원 후 탈락·지목·타일 보존·최종 승자 확인',()=>{
+    for(let game=0;game<30;game++){
+      let room=newDuel(level,dealGame,legalSlotsFor,n);
+      for(let step=0;step<180&&!room.isGameOver;step++){
+        room=JSON.parse(JSON.stringify(room));
+        const seats=Object.keys(room.players);
+        const id=seats[room.turnIndex], me=room.players[id];
+        assert.ok(me.hand.some(t=>!t.revealed));
+        const action=botAction(botView(room,id),legalSlotsFor);
+        if(action.type==='guess'){
+          assert.notEqual(action.target,id);
+          const target=room.players[action.target].hand[action.idx];
+          assert.equal(target.revealed,false);
+          assert.ok(!target.misses?.includes(action.num));
+        }
+        assert.ok(playMove(room,id,action,legalSlotsFor));
+        const tiles=[...room.blackDeck,...room.whiteDeck];
+        for(const p of Object.values(room.players)){
+          tiles.push(...p.hand,...p.unplacedPool);
+          const ranks=p.hand.filter(t=>t.num>=0).map(t=>2*t.num+Number(t.color==='white'));
+          assert.ok(ranks.every((v,i)=>!i||ranks[i-1]<v));
+        }
+        assert.equal(tiles.length,26);
+        assert.equal(new Set(tiles.map(t=>t.id)).size,26);
+      }
+      assert.equal(room.isGameOver,true);
+      assert.equal(room.winningIds.length,1);
+      assert.ok(Object.values(room.players).every(p=>p.hand.every(t=>t.revealed)));
+    }
+  });
+}
+
 test('봇에 전달하는 정보에서 상대의 숨은 숫자와 타일 ID, 더미 순서를 제외한다',()=>{
   const r = newDuel('hard',dealGame,legalSlotsFor);
   const a = botView(r);
