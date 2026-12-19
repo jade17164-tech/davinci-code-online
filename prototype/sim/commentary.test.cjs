@@ -27,7 +27,7 @@ test('쿨다운 중엔 표정만, 세 번 연속 맞히면 안경 농담은 한 
   assert.deepEqual(run(1).lines,['hit']);
   assert.deepEqual(run(50,false),{lines:[],pose:'lose'});
   room.players.me.correctStreak=3;
-  assert.deepEqual(run(8000).lines,['glasses','punch']);
+  assert.deepEqual(run(8000).lines,['glasses','dot']);
   assert.deepEqual(run(29000).lines,['read']);
   assert.deepEqual(run(50000).lines,['quiet']);
   assert.deepEqual(run(150000).lines,[]);
@@ -79,4 +79,18 @@ test('네 번째 해설은 쉿으로 끝내고 재대결을 시작할 때만 횟
   room.players.me.correctStreak=1;
   control.observe(room,'me');
   assert.deepEqual(run(1000001).lines,['hit']);
+});
+test('도트의 답변은 한 판에 한 번만 나오고 중복 수신과 동작 전용에서는 건너뛴다',()=>{
+  const {control,room,run}=demo();
+  room.players.me.correctStreak=3;
+  control.setMode('motion');
+  assert.deepEqual(run(1).lines,[]);
+  control.setMode('talk');
+  assert.deepEqual(run(2).lines,['glasses','dot']);
+  assert.equal(run(2),null);
+  assert.deepEqual(run(25000).lines,['read']);
+  room.roundId='next';
+  room.lastGuess=null;
+  control.observe(room,'me');
+  assert.deepEqual(run(26000).lines,['glasses','dot']);
 });

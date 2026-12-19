@@ -11,7 +11,7 @@ window.createDash = function(player) {
   let distance = 0, direction = .65, waveAmount = 0;
   let hitArea, helloUntil = 0, onLogin = false;
   let surpriseAt = -Infinity, correctAt = -Infinity, sweat, gasp;
-  let result, frown, reaction, glasses;
+  let result, frown, reaction, glasses, dot, dotLoading;
   const resultSeconds = 1.8;
   const confetti = [];
   const clamp = n => Math.max(0,Math.min(1,n));
@@ -390,8 +390,31 @@ window.createDash = function(player) {
     piece(new THREE.BoxGeometry(.215,.08,.12),frame,0,.348,.51);
     return rig;
   }
+  // 안경 농담이 시작될 때만 도트를 준비한다. 대시의 캔버스와 조명을 그대로 쓴다.
+  async function loadDot() {
+    const {scene, animations} = await new THREE.GLTFLoader().loadAsync('icons/dot.glb?v=1');
+    const mouth = scene.getObjectByName('Mouth');
+    if (!mouth || !animations.length) return;
+    const adjusted = new Set();
+    scene.traverse(({material}) => {
+      if (!material || adjusted.has(material)) return;
+      if (material.name === 'Pearl' || material.name === 'Glove') material.color.multiplyScalar(.58);
+      adjusted.add(material);
+    });
+    scene.visible = false;
+    scene.position.y = -.22;
+    const mixer = new THREE.AnimationMixer(scene);
+    mixer.clipAction(animations[0]).play();
+    world.add(scene);
+    dot = {scene, mouth, mixer};
+  }
+
   function resetReaction() {
     if (!reaction) return;
+    if (reaction.line === 'dot') {
+      dot.scene.visible = false;
+      root.visible = true;
+    }
     reaction = null;
     if (glasses) glasses.visible = false;
     parts.smileEyes?.forEach(eye => { eye.visible = false; });
@@ -404,6 +427,13 @@ window.createDash = function(player) {
   function matchPose(now, dt) {
     const {line, motion, start} = reaction;
     const elapsed = reduced.matches ? resultSeconds : (now-start)/1000;
+    if (line === 'dot') {
+      const speaking = !player.paused && !player.ended;
+      const t = speaking ? player.currentTime : elapsed;
+      dot.mixer.setTime(reduced.matches ? .65 : Math.min(1.88, t));
+      if (speaking && !reduced.matches) dot.mouth.scale.y = .64 + (samples?.[Math.floor(t*30)] ?? .35);
+      return;
+    }
     if (line === 'glasses' || line === 'punch') {
       glasses ||= addGlasses();
       glasses.visible = true;
@@ -601,8 +631,16 @@ window.createDash = function(player) {
 
   const dash = {
     showCaption, finishCaption,
+    get dotReady() { return !!dot; },
     react(target, motion, line) {
       dash.show(target, line === 'tight' ? 6 : 4);
+      if (line === 'glasses' && renderer && !dotLoading) {
+        dotLoading = loadDot().catch(() => { dotLoading = null; });
+      }
+      if (line === 'dot') {
+        root.visible = false;
+        dot.scene.visible = true;
+      }
       reaction = {motion, line, start:performance.now()};
       last = 0;
     },
