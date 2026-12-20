@@ -139,14 +139,15 @@ export function createDiceScreen({clock, submit, resume, sound, toggle, exit}) {
         lower.append(row);
       });
     }
-    const canRoll=mine && !turnOrder && !(dice.againAt>now);
+    const sent=room.diceVotes?.[me]?.step===dice.step;
+    const canRoll=mine && !sent && !turnOrder && !(dice.againAt>now);
     button.disabled=submitting || (!done && !canRoll);
     button.textContent=done?'게임 시작':moving && !canRoll?'굴리는 중…':submitting?'확인 중…':!participant?'관전 중':
-      !mine?'다른 참가자를 기다려요':dice.step>1?'다시 굴리기':'주사위 굴리기';
+      sent && mine?'확인 중…':!mine?'다른 참가자를 기다려요':dice.step>1?'다시 굴리기':'주사위 굴리기';
     timer.textContent=failed?'연결을 확인하고 다시 시도해 주세요.':done?'잠시 후 자동으로 시작해요':
       moving && !canRoll?'':remaining+'초 후 자동으로 굴려요';
     if(!moving && !turnOrder && participant && !submitting && !failed) {
-      if(!remaining || !pending.length || ids.length===1) cast(true);
+      if((room.level || room.hostId===me) && (!remaining || !pending.length || ids.length===1)) cast(true);
       else if(room.level && !mine && now>=botAt) cast();
     }
   }

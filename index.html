@@ -1313,15 +1313,16 @@ body.in-lobby .game-container { max-width: 440px; }
 <script src="board3d.js?v=felt1"></script>
 <script type="module">
 import { createRoomInvite, newInviteId, seatInvitee } from './invite.js?v=3';
+import { seatId, seatPatch, leavePatch, claimSeat, resolveVotes } from './room-access.js';
 import {beginDice, applyDice} from './dice-order.js';
-import {createDiceScreen} from './dice-screen.js';
+import {createDiceScreen} from './dice-screen.js?v=2';
 import {createNotebook,noteRef} from './notebook.js?v=1';
 import {diceSound} from './dice-scene.js';
 import { newDuel, playMove, botAction, botView, levels } from './ai.js?v=memory2';
 import { createRoundResult, playRoundChord } from './round-result.js?v=2';
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getDatabase, ref, set, onValue, update, get, remove, push, onDisconnect, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { createPresence, offlineSince, roomAfterExit } from './presence.js?v=3';
+import { getDatabase, ref, set, onValue, update, get, push, onDisconnect, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+import { createPresence, offlineSince, roomAfterExit, GRACE_MS } from './presence.js?v=4';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInAnonymously, setPersistence, browserSessionPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
 import { createFriends } from './friends.js?v=1';
@@ -1576,7 +1577,7 @@ function tryResumeSession() {
     saved = raw ? JSON.parse(raw) : null;
   } catch (e) {}
 
-  if (saved && saved.currentRoomKey && saved.myPlayerId && saved.accountId === myAccountId) {
+  if (myAccountId && saved?.currentRoomKey && saved.accountId === myAccountId && saved.myPlayerId === seatId(myAccountId)) {
     window.gameGuide?.welcome(isGuest ? 'guest' : myAccountId, true);
     currentRoomKey = saved.currentRoomKey;
     rawRoomCode = saved.rawRoomCode;
@@ -2166,25 +2167,13 @@ onAuthStateChanged(auth, (user) => {
   }
 });
 
-// 방에 아무도 남아있지 않은데(모두 나가기 대신 그냥 탭을 닫는 등) 방 자체는 안 지워지는 경우를 위한 청소 로직.
-// 서버(Cloud Functions) 없이 클라이언트만으로 동작하므로, 로그인된 클라이언트가 방 목록을 구독하고 있는 동안
-// "아무도 없는" 방을 발견하면 그 자리에서 바로 지운다. (waiting 상태면 players/spectators가 모두 비어야 하고,
-// playing 상태면 관전자가 없고 남아있는 플레이어 전원이 이미 나간(left) 상태여야 청소 대상으로 본다)
+// 로비에서는 다른 방을 지우지 않는다. 모두 유예 시간이 지난 방은 목록에서만 숨긴다.
 function isZombieRoom(room) {
-  const spectators = room.spectators || {};
-  if (Object.keys(spectators).length > 0) return false;
-  const players = room.players || {};
-  const playerIds = Object.keys(players);
-  if (playerIds.length === 0) return true;
-  return playerIds.every(id => players[id] && players[id].left === true);
-}
-
-function cleanupZombieRooms(allRooms) {
-  Object.keys(allRooms).forEach(key => {
-    const room = allRooms[key];
-    if (room && isZombieRoom(room)) {
-      remove(ref(db, 'rooms/' + key));
-    }
+  const active = Object.keys(room.players || {}).filter(id=>!room.players[id].left);
+  active.push(...Object.keys(room.spectators || {}));
+  return active.every(id=>{
+    const since=offlineSince(room,id);
+    return since && presence.now()-since>=GRACE_MS;
   });
 }
 
@@ -2196,7 +2185,6 @@ function subscribeRoomList() {
     const allRooms = snapshot.val() || {};
     presence.sync(allRooms);
     renderRoomList(allRooms);
-    cleanupZombieRooms(allRooms);
   });
 }
 
@@ -2331,34 +2319,22 @@ async function copyRoomCode() {
 document.getElementById('btn-copy-code').addEventListener('click', copyRoomCode);
 const roomInvite = createRoomInvite({
   async prepare() {
-    const data = lastRoomSnapshotData, origin = roomRef, pid = myPlayerId;
+    const data = lastRoomSnapshotData;
     if (!data || data.gameState !== 'waiting') return;
-    // 업데이트 전에 만들어진 방에는 첫 공유 때만 식별자를 부여한다.
-    let token = data.inviteId;
-    if (!token) {
-      const id = newInviteId();
-      const result = await runTransaction(origin, current => {
-        if (current?.gameState !== 'waiting' ||
-            !(current.players?.[pid] || current.spectators?.[pid])) return;
-        return { ...current, inviteId: current.inviteId || id };
-      }, { applyLocally: false });
-      if (!result.committed || origin !== roomRef) return;
-      token = result.snapshot.val().inviteId;
-    }
+    const token = data.inviteId;
+    if (!token) return;
     return { key: currentRoomKey, token, code: rawRoomCode, mode: ROOM_MODES[data.gameMode] };
   },
   async accept(invite, spectate) {
     const target = ref(db, 'rooms/' + invite.key);
     const account = myAccountId;
     const identity = roomIdentity();
-    const pid = 'p_' + newInviteId();
-    // 트랜잭션 첫 실행은 로컬 값으로 시작하므로, 로그인 직후에도 먼저 방을 읽는다.
-    const snap = await get(target);
-    if (!snap.exists() || account !== myAccountId || account !== auth.currentUser?.uid || stopCurrentRoom || duel) return 'expired';
-    const seat = room => seatInvitee(room, invite, pid, identity, spectate, roomCapacity);
-    const result = await runTransaction(target, room => seat(room).data, { applyLocally: false });
-    if (!result.committed) return seat(result.snapshot.val()).status;
-    if (account !== myAccountId || stopCurrentRoom || duel) return 'expired';
+    const pid = seatId(account);
+    const current = () => account === myAccountId && account === auth.currentUser?.uid && !stopCurrentRoom && !duel && !roomRef;
+    const status = await claimSeat({target, id:pid, invite, identity, watch:spectate, capacity:roomCapacity,
+      seat:seatInvitee, get, update, current});
+    if (status !== 'joined') return status;
+    if (!current()) return 'expired';
     currentRoomKey = invite.key;
     rawRoomCode = invite.code;
     myPlayerId = pid;
@@ -2845,7 +2821,7 @@ function showRoomChoice(code, list, go) {
 }
 document.getElementById('room-choice-cancel').addEventListener('click', () => document.getElementById('room-choice-modal').close());
 
-// 게스트의 인증 UID는 탭의 재접속 확인에만 쓰고 방에는 프로필 링크를 남기지 않는다.
+// 게스트는 프로필 링크를 남기지 않는다. 자리 키는 Firebase 인증 UID에 고정한다.
 function roomIdentity() {
   return isGuest ? { name: myNickname } : { name: myNickname, accountId: myAccountId };
 }
@@ -2863,7 +2839,7 @@ function handleJoinRoom(hostFlag, codeOverride, spectateOverride, target) {
   currentRoomKey = `${gameMode}_${tileSetting}_${rawRoomCode}`;
 
   isHost = hostFlag;
-  myPlayerId = 'p_' + Math.random().toString(36).substr(2, 5);
+  myPlayerId = seatId(myAccountId);
   roomRef = ref(db, 'rooms/' + currentRoomKey);
 
   const origin = roomRef;
@@ -2898,40 +2874,30 @@ function handleJoinRoom(hostFlag, codeOverride, spectateOverride, target) {
       };
 
       if (isSpectator) {
-        initialData.spectators[myPlayerId] = roomIdentity();
+        initialData.spectators[myPlayerId] = {...roomIdentity(),instance:initialData.inviteId};
       } else {
-        initialData.players[myPlayerId] = { ...roomIdentity(), hand: [], isHost: true, team: 'A' };
+        initialData.players[myPlayerId] = {...roomIdentity(), slot:'s0', instance:initialData.inviteId, isHost:true, team:'A'};
+        initialData.slots = {s0:myPlayerId};
       }
-      return set(origin, initialData).then(entered);
+      return runTransaction(origin, old => !old && origin === roomRef ? initialData : undefined, {applyLocally:false})
+        .then(result => {
+          if (result.committed) entered();
+          else if (origin === roomRef) alert('이미 사용 중인 방 코드예요.');
+        });
     } else {
       if (!exists) return alert(`[오류] 해당 모드와 타일 설정 조합의 방이 존재하지 않습니다! (설정을 일치시켜주세요)`);
       const data = snapshot.val();
 
-      if (data.gameState === "playing" || wantSpectate) {
-        isSpectator = true;
-        isHost = false;
-        const specRef = ref(db, `rooms/${currentRoomKey}/spectators/${myPlayerId}`);
-        return update(specRef, roomIdentity()).then(entered);
-      }
-
-      const pKeys = Object.keys(data.players || {});
-      if (pKeys.length >= roomCapacity(data)) return alert(`방이 가득 찼습니다. 이 방은 최대 ${roomCapacity(data)}명까지 참가할 수 있어요.`);
-
-      isSpectator = false;
-      let assignedTeam = 'A';
-      if (data.gameMode === 'team') {
-        let teamACount = pKeys.filter(id => data.players[id].team === 'A').length;
-        let teamBCount = pKeys.filter(id => data.players[id].team === 'B').length;
-        assignedTeam = teamACount <= teamBCount ? 'A' : 'B';
-      }
-
-      const playerRef = ref(db, `rooms/${currentRoomKey}/players/${myPlayerId}`);
-      return update(playerRef, {
-        ...roomIdentity(),
-        hand: [],
-        isHost: false,
-        team: assignedTeam
-      }).then(entered);
+      isSpectator = data.gameState === 'playing' || wantSpectate;
+      const invite = {token:data.inviteId,gameMode:data.gameMode,tileSetting:data.tileSetting};
+      return claimSeat({target:origin, id:myPlayerId, invite, identity:roomIdentity(), watch:isSpectator,
+        capacity:roomCapacity, seat:seatInvitee, get, update, current:()=>origin===roomRef}).then(status=>{
+        if (origin !== roomRef) return;
+        if (status === 'joined') return entered();
+        if (status === 'full') return alert('방이 가득 찼어요.');
+        if (status === 'duplicate') return alert('이미 이 계정으로 참가한 방이에요.');
+        alert('이 방에 들어갈 수 없어요. 방 목록을 다시 확인해 주세요.');
+      });
     }
   }).catch(() => {
     if (origin === roomRef) alert('방에 들어가지 못했어요. 잠시 후 다시 시도해 주세요.');
@@ -2950,6 +2916,8 @@ window.kickPlayer = function(targetPlayerId, isSpec = false) {
 
   showCustomConfirm("유저 강퇴", "정말 이 유저를 강퇴하시겠습니까?", true, () => {
     let updates = {};
+    const slot = !isSpec && lastRoomSnapshotData?.players?.[targetPlayerId]?.slot;
+    if (slot) updates[`rooms/${currentRoomKey}/slots/${slot}`] = null;
     updates[`rooms/${currentRoomKey}/${path}`] = null;
     updates[`rooms/${currentRoomKey}/connections/${targetPlayerId}`] = null;
     updates[`rooms/${currentRoomKey}/kickedList/${targetPlayerId}`] = true;
@@ -2970,56 +2938,24 @@ function handleSwitchTeam() {
 }
 
 function handleToggleSpectator() {
-  withRoom((snapshot) => {
-    if (!snapshot.exists()) return;
-    const data = snapshot.val();
-    if (data.gameState !== 'waiting') return alert("[오류] 대기 중일 때만 관전 상태를 변경할 수 있습니다!");
-
-    if (isSpectator) {
-      // 관전자 -> 선수로 전환
-      const pKeys = Object.keys(data.players || {});
-      const maxPlayers = roomCapacity(data);
-      if (pKeys.length >= maxPlayers) return alert(`[오류] 방이 가득 찼습니다 (최대 ${maxPlayers}인 플레이어)!`);
-
-      let assignedTeam = 'A';
-      if (data.gameMode === 'team') {
-        let teamACount = pKeys.filter(id => data.players[id].team === 'A').length;
-        let teamBCount = pKeys.filter(id => data.players[id].team === 'B').length;
-        assignedTeam = teamACount <= teamBCount ? 'A' : 'B';
-      }
-
-      let updates = {};
-      updates[`rooms/${currentRoomKey}/spectators/${myPlayerId}`] = null;
-      updates[`rooms/${currentRoomKey}/players/${myPlayerId}`] = { ...roomIdentity(), hand: [], isHost: false, team: assignedTeam };
-      updates[`rooms/${currentRoomKey}/lastLog`] = `${myNickname} 님이 관전을 종료하고 선수로 참가했습니다.`;
-
-      isSpectator = false;
-      saveSession();
-      update(ref(db), updates);
-    } else {
-      // 선수 -> 관전자로 전환
-      let updates = {};
-      updates[`rooms/${currentRoomKey}/players/${myPlayerId}`] = null;
-      updates[`rooms/${currentRoomKey}/spectators/${myPlayerId}`] = roomIdentity();
-
-      if (data.hostId === myPlayerId) {
-        const otherIds = Object.keys(data.players || {}).filter(id => id !== myPlayerId);
-        if (otherIds.length > 0) {
-          const nextHostId = otherIds[Math.floor(Math.random() * otherIds.length)];
-          updates[`rooms/${currentRoomKey}/hostId`] = nextHostId;
-          updates[`rooms/${currentRoomKey}/lastLog`] = `${myNickname} 님이 관전자로 전환되어 방장 권한이 위임되었습니다.`;
-        } else {
-          updates[`rooms/${currentRoomKey}/lastLog`] = `${myNickname} 님이 관전자로 전환했습니다.`;
-        }
-      } else {
-        updates[`rooms/${currentRoomKey}/lastLog`] = `${myNickname} 님이 관전자로 전환했습니다.`;
-      }
-
-      isSpectator = true;
-      saveSession();
-      update(ref(db), updates);
-    }
-  });
+  const target=roomRef;
+  withRoom(snapshot => {
+    const data=snapshot.val(), id=myPlayerId;
+    if (!data || data.gameState!=='waiting') return alert('대기 중에만 관전 상태를 변경할 수 있어요.');
+    const watching=!!data.players?.[id];
+    const players=Object.values(data.players || {});
+    const team=data.gameMode==='team' && players.filter(p=>p.team==='A').length > players.length/2 ? 'B' : 'A';
+    const record=watching ? roomIdentity() : {...roomIdentity(),isHost:false,team};
+    const patch=seatPatch(data,id,record,watching,roomCapacity);
+    if (!patch) return alert('참가할 자리가 없어요.');
+    if (watching) {
+      patch['players/'+id]=null;
+      patch['slots/'+data.players[id].slot]=null;
+      const next=Object.keys(data.players).find(pid=>pid!==id);
+      if (next && data.hostId===id) patch.hostId=next;
+    } else patch['spectators/'+id]=null;
+    return update(target,patch);
+  }).catch(()=>{if (roomRef===target) alert('자리를 바꾸지 못했어요. 다시 시도해 주세요.');});
 }
 
 function sendChatMessage() {
@@ -3041,7 +2977,7 @@ function sendChatMessage() {
       accountId: isGuest ? null : myAccountId,
       isSpectator: isSpectator,
       team: myTeam,
-      type: (isTeam && activeChatTab === 'team') ? 'team' : 'all',
+      type: (isTeam && !isSpectator && activeChatTab === 'team') ? 'team' : 'all',
       text: text,
       time: Date.now()
     });
@@ -3099,6 +3035,13 @@ function listenToRoom(resuming = false) {
       resetLogTracking();
     }
     lastRoomSnapshotData = data;
+    if (isHost && data.isGameOver && data.roundId && Object.values(data.backToLobby || {}).includes(data.roundId)) {
+      forceReturnToWaitingRoom(false,data.roundId)?.catch(()=>{});
+    }
+    if (isHost && data.diceVotes && !data.turnOrder && resolveVotes(data,myPlayerId,presence.now(),applyDice)) {
+      runTransaction(target,room => target===roomRef ? resolveVotes(room,myPlayerId,presence.now(),applyDice) : undefined,
+        {applyLocally:false}).catch(()=>{}); // 방장 교체 시 새 방장이 이어서 반영한다.
+    }
 
     // 난이도(로그 표시 방식)는 방장이 방을 만들 때 정한 값이 방 전체에 고정 적용됨 (개인 localStorage 설정은 방 안에서는 무시)
     logMode = data.logMode || 'default';
@@ -3214,10 +3157,7 @@ function handleHostDelegationIfNeeded(data) {
   if (activeIds.length > 0 && !activeIds.includes(data.hostId)) {
     const newHostId = activeIds[0];   // 모두 같은 사람을 고르게 (무작위면 둘이 동시에 쓰거나 아무도 안 쓴다)
     if (myPlayerId === newHostId) {
-      update(roomRef, {
-        hostId: newHostId,
-        lastLog: `방장이 나가서 [${players[newHostId].name || '?'}] 님에게 방장 권한이 위임되었습니다.`
-      });
+      update(roomRef,{hostId:newHostId}).catch(()=>{});
     }
   }
 }
@@ -3300,11 +3240,17 @@ function handleExitOrDestroyRoom() {
     // 방장 위임 중에 마지막 상대가 떠났다면, 다른 동작을 몰래 실행하지 않고 다시 확인한다.
     if (exitLabel(lastRoomSnapshotData) !== title) return handleExitOrDestroyRoom();
     const pid = myPlayerId, key = currentRoomKey, code = rawRoomCode, account = myAccountId;
+    const latest = lastRoomSnapshotData;
+    if (latest.inviteId !== data.inviteId) return;
     // 먼저 구독을 해제해야 로컬 퇴장 이벤트를 '강퇴'로 해석하지 않는다.
     returnHome();
     const exit = roomExitSequence;
     try {
-      await runTransaction(target, room => roomAfterExit(room, pid, data.inviteId));
+      if (latest.hostId===pid) {
+        await runTransaction(target, room => roomAfterExit(room, pid, data.inviteId));
+      } else {
+        await update(target,leavePatch(latest,pid));
+      }
     } catch {
       // 지연된 실패가 다음 방이나 AI 대전을 덮어쓰지 않도록 한다.
       if (exit !== roomExitSequence || roomRef || duel || myAccountId !== account) return;
@@ -3560,7 +3506,7 @@ function dealGame(data) {
       isGameOver: false,
       lastGuess: null,
       roundGuesses: null,
-      rematch: null,
+      rematch: null, backToLobby:null, diceVotes:null,
       finishedRoundId: null,
       winningIds: null,
       titleFacts: null,
@@ -4031,7 +3977,13 @@ const diceScreen = createDiceScreen({
     }
     const target=roomRef;
     if (!target) return;
-    return runTransaction(target,room=>target===roomRef ? applyDice(room,request) : undefined,{applyLocally:false});
+    if (!isHost) {
+      if (request.automatic || lastRoomSnapshotData?.diceVotes?.[myPlayerId]?.step===request.step) return;
+      const value=request.values[myPlayerId];
+      if (!value) return;
+      return update(target,{['diceVotes/'+myPlayerId]:{roundId:request.roundId,step:request.step,value}});
+    }
+    return runTransaction(target,room=>target===roomRef && room?.hostId===myPlayerId ? applyDice(room,request) : undefined,{applyLocally:false});
   },
   resume(data) {
     if (duel===data) paintDuel();
@@ -4531,13 +4483,13 @@ function winningIdsFor(data) {
 }
 
 function checkWinner(data) {
-  if (isGameOverHandled || isSpectator || lastRoomSnapshotData?.roundId !== data.roundId ||
+  if (data.hostId !== myPlayerId || isGameOverHandled || isSpectator || lastRoomSnapshotData?.roundId !== data.roundId ||
       !winningIdsFor(data).length) return;
   isGameOverHandled = true;
   const target = roomRef;
   // 여러 기기에서 같은 마지막 수를 보거나 다음 판이 먼저 시작돼도 최신 방에 한 번만 확정한다.
   return runTransaction(target, room => {
-    if (!room || room.roundId !== data.roundId) return;
+    if (!room || room.hostId !== myPlayerId || room.roundId !== data.roundId) return;
     const winners = winningIdsFor(room);
     if (winners.length) return revealAllHandsAndTriggerGameOver(room, winners);
   }, {applyLocally:false}).catch(error => {
@@ -4731,25 +4683,29 @@ function revealAllHandsAndTriggerGameOver(data, winningIds) {
 function forceReturnToWaitingRoom(replay,id) {
   const target = roomRef, me = myPlayerId;
   if (!target) return;
+  const current = lastRoomSnapshotData;
+  if (current?.hostId !== me) {
+    if (!current?.isGameOver || current.roundId !== id || (replay && (isSpectator || !current.players?.[me]))) return;
+    const field = replay ? 'rematch' : 'backToLobby';
+    return update(target,{[field+'/'+me]:id}).then(()=>replay?'방장에게 한 판 더 요청했어요.':undefined);
+  }
   let message;
   return runTransaction(target, room => {
     message = '';
-    if (!room || target !== roomRef) return;
+    if (!room || target !== roomRef || room.hostId !== me) return;
     const waiting = room.gameState === 'waiting';
     const lastId = waiting ? room.finishedRoundId : getRoundResult(room,me)?.roundId;
     if (id !== lastId || (waiting && !replay)) return;
-    // 방장만 실제로 새 판을 연다. 요청은 판마다 한 사람당 한 번이다.
-    if (replay && me !== room.hostId) {
-      if (waiting || !room.players?.[me] || room.players[me].left) return;
-      message = '방장에게 한 판 더 요청했어요.';
-      return {...room,rematch:{...room.rematch,[me]:id}};
-    }
-    const players = {};
+    const players = {}, slots = {};
     for (const [pid,p] of Object.entries(room.players || {})) {
       if (p.left) continue;
       players[pid] = {name:p.name || '?',isHost:pid===room.hostId,team:p.team || 'A',accountId:p.accountId || null};
+      if (p.slot) {
+        slots[p.slot]=pid;
+        Object.assign(players[pid],{slot:p.slot,instance:room.inviteId});
+      }
     }
-    const clean = {...room, players, gameState:'waiting', isGameOver:false, finishedRoundId:id,
+    const clean = {...room, players, slots, backToLobby:null, diceVotes:null, gameState:'waiting', isGameOver:false, finishedRoundId:id,
       roundId:null, dice:null, turnOrder:null, roundGuesses:null, rematch:null, lastGuess:null, winningIds:null, titleFacts:null, turnIndex:0,
       blackDeck:null, whiteDeck:null, initialDeckRemaining:null, chats:null, lastLog:'대기실로 돌아왔어요.'};
     if (!replay) return clean;

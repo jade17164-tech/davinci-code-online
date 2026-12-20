@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const { roomAfterExit, createPresence } = require('../../presence.js');
+const { leavePatch } = require('../../room-access.js');
 const { createRoomInvite } = require('../../invite.js');
 const html = fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8');
 function section(from,to) {
@@ -67,7 +68,7 @@ function harness() {
     stopCurrentRoom:()=>events.push('방 구독 해제'),
     presence:{leave:()=>events.push('연결 해제')},
     profileSubscriptions:new Map([['uid',()=>events.push('계정 해제')],['other',()=>events.push('상대 해제')]]),
-    profileCache:{other:{}}, lastRoomSnapshotData:room(), roomAfterExit,
+    profileCache:{other:{}}, lastRoomSnapshotData:room(), roomAfterExit, leavePatch,
     confirmDialog:{open:false},
     showCustomConfirm:(text,msg,danger,ok)=>{ events.push(text); ctx.confirm=ok; },
     alert:msg=>events.push(msg),
@@ -94,15 +95,15 @@ test('방 나가기 확인 즉시 로그인 유지, 방 구독·재접속 정보
   const ctx = harness();
   const tx = Promise.withResolvers();
   let result;
-  ctx.runTransaction = (ref,fn) => {
-    result = fn(room());
+  ctx.update = (ref,patch) => {
+    result = patch;
     ctx.events.push('서버 요청');
     return tx.promise;
   };
   ctx.handleExitOrDestroyRoom();
   assert.deepEqual(ctx.events,['방 나가기']);
   const done = ctx.confirm();
-  assert.equal(result.players.friend,undefined);
+  assert.deepEqual(result,{'players/friend':null,'connections/friend':null});
   assert.equal(ctx.roomRef,null);
   assert.equal(ctx.myPlayerId,'');
   assert.equal(ctx.myAccountId,'uid');
@@ -135,7 +136,7 @@ test('같은 코드로 재입장해도 옛 방의 읽기 결과와 퇴장 실패
   const ctx = harness();
   const tx = Promise.withResolvers(), read = Promise.withResolvers();
   ctx.get = () => read.promise;
-  ctx.runTransaction = () => tx.promise;
+  ctx.update = () => tx.promise;
   const pending = ctx.withRoom(()=>assert.fail('이전 방 콜백 실행'));
   ctx.handleExitOrDestroyRoom();
   const done = ctx.confirm();

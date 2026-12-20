@@ -30,3 +30,18 @@ HTML 파일 하나로 동작하며, 실시간 통신은 Firebase Realtime Databa
 - 새로 복제한 저장소는 기존 훅 설정을 먼저 확인하고 `git config --local core.hooksPath .githooks`로 커밋 전 검사를 켭니다. `node scripts/check-keys.mjs --staged`로 커밋 예정인 전체 파일을 직접 검사할 수도 있습니다. 패턴 검사로 모든 종류의 비밀값을 찾을 수는 없습니다.
 
 웹 키는 프로젝트를 식별합니다. [Firebase 웹 키 가이드](https://firebase.google.com/docs/projects/api-keys)에 따라 사용 API를 제한하고 [데이터베이스 보안 규칙](https://firebase.google.com/docs/database/security)을 별도로 관리하세요. 키를 파일에서 지워도 과거 Git 기록은 바뀌지 않습니다.
+
+## 온라인 방 권한
+
+[방 규칙 원본](scripts/room-rules.mjs)에서 `node scripts/room-rules.mjs`로 [Realtime Database 규칙](database.rules.json)을 만듭니다. 앱과 규칙은 한 쌍입니다. GitHub Pages를 배포해도 Firebase 규칙은 바뀌지 않습니다.
+
+- Firebase 콘솔 관리 권한은 기존 프로젝트 IAM에서 유지합니다. 게임 클라이언트에 관리자 계정, 비밀 키, 관리자 예외를 넣지 않습니다.
+- 방장은 본인 방에서 시작, 강퇴, 결과 확정, 대기실 복귀, 방 종료를 관리합니다. 참가자의 자리 키는 인증된 계정에 연결됩니다. 일반 참가자는 본인 입장, 관전 전환, 채팅, 주사위, 게임 중 허용된 행동을 해당 경로만 갱신해서 요청합니다. 다른 방을 정리하는 로비 쓰기는 하지 않습니다.
+- 방장의 접속이 끊기면 기존 3분 유예 후 남은 선수가 방장을 넘겨받을 수 있습니다. 모두 끊긴 방은 로비 갱신 시 감추며 서버에 남을 수 있습니다. 관리자가 확인해 정리합니다.
+- 현재 로비는 로그인 후 전체 방 목록을 구독하므로 방 데이터와 숨은 패가 클라이언트로 전달됩니다. 방장은 해당 방을 관리하고 현재 차례인 참가자는 일부 게임 데이터를 직접 갱신합니다. 비공개 패 보호와 부정행위 방지에는 별도 공개 목록, 참가자별 읽기 분리와 서버 판정이 필요합니다. 개인 메모는 해당 브라우저에만 보관됩니다.
+
+### 로컬 검증과 적용 순서
+
+1. `node --test prototype/sim/*.test.mjs prototype/sim/*.test.cjs`와 `node scripts/check-keys.mjs`를 실행합니다. 규칙 원본과 JSON의 일치 여부도 확인합니다.
+2. 별도 로컬 테스트 환경에서 Firebase JS SDK와 Firebase CLI, Java가 준비되면 이 디렉터리의 `firebase.json`으로 `firebase emulators:exec --project demo-davinci --only database "node prototype/sim/check-room-emulator.mjs"`를 실행합니다. 격리된 빈 에뮬레이터만 사용합니다. 거부해야 할 요청의 권한 경고는 예상된 결과입니다.
+3. 운영 적용 전에는 기존 규칙과 사이트 버전을 백업하고 열려 있는 방과 진행 중인 게임이 없는지 확인합니다. 이전 버전의 임의 자리 ID와 새 규칙은 호환되지 않습니다. 점검 시간에 새 웹 빌드와 해당 규칙을 함께 적용하고, 이전 탭은 새로고침합니다. 초대, 일반 입장, 관전, 게임 진행과 복귀를 확인합니다. 문제가 생기면 새 입장을 중지하고 두 버전의 호환성을 확인한 뒤 함께 복구합니다. 전체 쓰기를 임시로 허용하지 않습니다.

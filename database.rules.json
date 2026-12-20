@@ -1,0 +1,157 @@
+{
+  "rules": {
+    "rooms": {
+      ".read": "auth != null",
+      "$room": {
+        ".write": "auth != null && ((!data.exists() && newData.exists() && newData.child('hostId').val() === ('p_' + auth.uid)) || (data.exists() && root.child('rooms').child($room).child('hostId').val() === ('p_' + auth.uid) && ((root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) || root.child('rooms').child($room).child('spectators').child(('p_' + auth.uid)).exists())))",
+        ".validate": "$room.matches(/^(classic|expanded|team|solo)_(auto|3|4|5)_[0-9]{4}$/) && newData.hasChildren(['hostId','inviteId','gameMode','tileSetting','gameState','turnIndex']) && newData.child('inviteId').isString() && newData.child('inviteId').val().matches(/^[a-f0-9]{24}$/) && (!data.exists() || newData.child('inviteId').val() === data.child('inviteId').val()) && (newData.child('players').child(newData.child('hostId').val()).exists() || newData.child('spectators').child(newData.child('hostId').val()).exists())",
+        "hostId": {
+          ".write": "auth != null && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && newData.val() === ('p_' + auth.uid) && (!root.child('rooms').child($room).child('players').child(root.child('rooms').child($room).child('hostId').val()).exists() || root.child('rooms').child($room).child('players').child(root.child('rooms').child($room).child('hostId').val()).child('left').val() === true || (root.child('rooms').child($room).child('connections').child(root.child('rooms').child($room).child('hostId').val()).child('current').isString() && root.child('rooms').child($room).child('connections').child(root.child('rooms').child($room).child('hostId').val()).child(root.child('rooms').child($room).child('connections').child(root.child('rooms').child($room).child('hostId').val()).child('current').val()).isNumber() && root.child('rooms').child($room).child('connections').child(root.child('rooms').child($room).child('hostId').val()).child(root.child('rooms').child($room).child('connections').child(root.child('rooms').child($room).child('hostId').val()).child('current').val()).val() <= now - 180000))"
+        },
+        "slots": {
+          "$slot": {
+            ".write": "auth != null && root.child('rooms').child($room).child('gameState').val() === 'waiting' && ( (!data.exists() && newData.val() === ('p_' + auth.uid) && newData.parent().parent().child('players').child(('p_' + auth.uid)).child('slot').val() === $slot && ($slot.matches(/^s[0-3]$/) || (root.child('rooms').child($room).child('gameMode').val() === 'expanded' && ($slot === 's4' || ($slot === 's5' && root.child('rooms').child($room).child('tileSetting').val() !== '5'))))) || (data.val() === ('p_' + auth.uid) && !newData.exists() && !newData.parent().parent().child('players').child(('p_' + auth.uid)).exists()))"
+          }
+        },
+        "players": {
+          "$id": {
+            "name": {
+              ".validate": true
+            },
+            "accountId": {
+              ".validate": true
+            },
+            "team": {
+              ".write": "auth != null && $id === ('p_' + auth.uid) && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'waiting' && root.child('rooms').child($room).child('gameMode').val() === 'team'"
+            },
+            "isHost": {
+              ".validate": true
+            },
+            "slot": {
+              ".validate": true
+            },
+            "instance": {
+              ".validate": true
+            },
+            "hand": {
+              ".write": "auth != null && $id === ('p_' + auth.uid) && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).hasChild('unplacedPool') || (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid) || newData.parent().child('left').val() === true)",
+              "$index": {
+                "revealed": {
+                  ".write": "auth != null && newData.val() === true && data.val() === false && $id !== ('p_' + auth.uid) && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid) && newData.parent().parent().parent().parent().parent().child('lastGuess').child('by').val() === ('p_' + auth.uid) && newData.parent().parent().parent().parent().parent().child('lastGuess').child('target').val() === $id && newData.parent().parent().parent().parent().parent().child('lastGuess').child('idx').val()+'' === $index && newData.parent().parent().parent().parent().parent().child('lastGuess').child('right').val() === true && newData.parent().parent().parent().parent().parent().child('lastGuess').child('num').val() === data.parent().child('num').val() && newData.parent().parent().parent().parent().parent().child('lastGuess').child('color').val() === data.parent().child('color').val() && (root.child('rooms').child($room).child('gameMode').val() !== 'team' || root.child('rooms').child($room).child('players').child($id).child('team').val() !== root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('team').val())"
+                }
+              }
+            },
+            "unplacedPool": {
+              ".write": "auth != null && $id === ('p_' + auth.uid) && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && (!newData.exists() || (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid) || data.exists())"
+            },
+            "turn": {
+              ".write": "auth != null && $id === ('p_' + auth.uid) && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && (!newData.exists() || (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid))"
+            },
+            "drewBlackJoker": {
+              ".write": "auth != null && $id === ('p_' + auth.uid) && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid)"
+            },
+            "drewWhiteJoker": {
+              ".write": "auth != null && $id === ('p_' + auth.uid) && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid)"
+            },
+            "startHadJoker": {
+              ".validate": true
+            },
+            "startAllSameColor": {
+              ".validate": true
+            },
+            "startAllExtremes": {
+              ".validate": true
+            },
+            "bestCorrectStreak": {
+              ".write": "auth != null && $id === ('p_' + auth.uid) && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid)"
+            },
+            "correctStreak": {
+              ".write": "auth != null && $id === ('p_' + auth.uid) && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid)"
+            },
+            "correctGuessCount": {
+              ".write": "auth != null && $id === ('p_' + auth.uid) && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid)"
+            },
+            "wrongGuessCount": {
+              ".write": "auth != null && $id === ('p_' + auth.uid) && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid)"
+            },
+            "left": {
+              ".write": "auth != null && $id === ('p_' + auth.uid) && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && newData.val() === true"
+            },
+            ".write": "auth != null && $id === ('p_' + auth.uid) && root.child('rooms').child($room).child('gameState').val() === 'waiting' && ((!data.exists() && newData.exists() && !root.child('rooms').child($room).child('kickedList').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).exists() && newData.child('instance').val() === root.child('rooms').child($room).child('inviteId').val() && newData.child('name').isString() && newData.child('name').val().length <= 32 && (newData.child('accountId').val() === auth.uid || (auth.token.firebase.sign_in_provider === 'anonymous' && !newData.hasChild('accountId'))) && newData.child('slot').val() != null && newData.parent().parent().child('slots').child(newData.child('slot').val()).val() === $id && !newData.parent().parent().child('spectators').child($id).exists() && newData.child('isHost').val() === false && !newData.hasChild('left') && !newData.hasChild('turn') && !newData.hasChild('unplacedPool') && !newData.hasChild('hand')) || (data.exists() && !newData.exists() && !newData.parent().parent().child('slots').child(data.child('slot').val()).exists()))",
+            ".validate": "newData.hasChildren(['name','slot','team','instance']) && (newData.child('team').val() === 'A' || newData.child('team').val() === 'B') && (!newData.hasChild('accountId') || $id === 'p_' + newData.child('accountId').val())",
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "spectators": {
+          "$id": {
+            ".write": "auth != null && $id === ('p_' + auth.uid) && ((!data.exists() && newData.exists() && !root.child('rooms').child($room).child('kickedList').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).exists() && newData.child('instance').val() === root.child('rooms').child($room).child('inviteId').val() && newData.child('name').isString() && newData.child('name').val().length <= 32 && (newData.child('accountId').val() === auth.uid || (auth.token.firebase.sign_in_provider === 'anonymous' && !newData.hasChild('accountId'))) && !newData.parent().parent().child('players').child($id).exists()) || (data.exists() && !newData.exists()))",
+            "name": {
+              ".validate": true
+            },
+            "instance": {
+              ".validate": true
+            },
+            "accountId": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "connections": {
+          "$id": {
+            ".write": "auth != null && $id === ('p_' + auth.uid) && ((root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) || root.child('rooms').child($room).child('spectators').child(('p_' + auth.uid)).exists())"
+          }
+        },
+        "chats": {
+          "$msg": {
+            ".write": "auth != null && ((root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) || root.child('rooms').child($room).child('spectators').child(('p_' + auth.uid)).exists()) && !data.exists() && newData.child('senderId').val() === ('p_' + auth.uid) && newData.child('sender').val() === ((root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) ? root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('name').val() : root.child('rooms').child($room).child('spectators').child(('p_' + auth.uid)).child('name').val()) && (!newData.hasChild('accountId') || newData.child('accountId').val() === auth.uid) && newData.child('text').isString() && newData.child('text').val().length <= 1000 && (newData.child('type').val() === 'all' || ((root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && newData.child('type').val() === 'team' && newData.child('team').val() === root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('team').val()))"
+          }
+        },
+        "diceVotes": {
+          "$id": {
+            ".write": "auth != null && $id === ('p_' + auth.uid) && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && !root.child('rooms').child($room).child('turnOrder').exists() && newData.child('roundId').val() === root.child('rooms').child($room).child('roundId').val() && newData.child('step').val() === root.child('rooms').child($room).child('dice/step').val() && (!data.exists() || data.child('step').val() !== newData.child('step').val()) && newData.child('value').isNumber() && newData.child('value').val() >= 1 && newData.child('value').val() <= 6 && newData.child('value').val() % 1 === 0"
+          }
+        },
+        "rematch": {
+          "$id": {
+            ".write": "auth != null && $id === ('p_' + auth.uid) && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() === true && newData.val() === root.child('rooms').child($room).child('roundId').val()"
+          }
+        },
+        "backToLobby": {
+          "$id": {
+            ".write": "auth != null && $id === ('p_' + auth.uid) && ((root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) || root.child('rooms').child($room).child('spectators').child(('p_' + auth.uid)).exists()) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() === true && newData.val() === root.child('rooms').child($room).child('roundId').val()"
+          }
+        },
+        "blackDeck": {
+          ".write": "auth != null && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid)"
+        },
+        "whiteDeck": {
+          ".write": "auth != null && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid)"
+        },
+        "turnIndex": {
+          ".write": "auth != null && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid) && newData.val() === (root.child('rooms').child($room).child('turnOrder').child((data.val()+1)+'').exists() ? data.val()+1 : 0)",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 6"
+        },
+        "lastGuess": {
+          ".write": "auth != null && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid) && newData.child('by').val() === ('p_' + auth.uid)"
+        },
+        "roundGuesses": {
+          ".write": "auth != null && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid)"
+        },
+        "lastLog": {
+          ".write": "auth != null && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).hasChild('unplacedPool') || (root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).exists() && root.child('rooms').child($room).child('players').child(('p_' + auth.uid)).child('left').val() !== true) && root.child('rooms').child($room).child('gameState').val() === 'playing' && root.child('rooms').child($room).child('isGameOver').val() !== true && root.child('rooms').child($room).child('turnOrder').child(root.child('rooms').child($room).child('turnIndex').val() + '').val() === ('p_' + auth.uid)) && (!newData.exists() || (newData.isString() && newData.val().length <= 256))"
+        }
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && $uid === auth.uid"
+      }
+    }
+  }
+}

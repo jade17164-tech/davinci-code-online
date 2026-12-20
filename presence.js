@@ -30,6 +30,7 @@ function dropSeat(room, id) {
     delete player.turn;
     delete player.unplacedPool;
   } else {
+    if (player?.slot && room.slots?.[player.slot] === id) delete room.slots[player.slot];
     delete room.players?.[id];
   }
 }
@@ -86,29 +87,42 @@ export function createPresence({db, ref, onValue, onDisconnect, push, set, serve
   }
 
   function schedule() {
-    if (!online) { clearTimeout(timer); scheduledAt = Infinity; return; }
+    const current = seat;
+    const room = current && rooms[current.room];
+    if (!online || !room) { clearTimeout(timer); scheduledAt = Infinity; return; }
     let next = Infinity;
-    const due = new Set();
-    for (const [key,room] of Object.entries(rooms)) {
-      for (const id of members(room)) {
-        const since = offlineSince(room,id);
-        if (!since) continue;
-        const remaining = since + GRACE_MS - now();
-        if (remaining <= 0) due.add(key);
-        else next = Math.min(next, remaining);
-      }
+    const host = room.hostId===current.id;
+    const candidate = !host && room.players?.[current.id] && !room.players[current.id].left;
+    for (const id of host ? members(room) : candidate ? [room.hostId] : []) {
+      if (id === current.id) continue;
+      const since=offlineSince(room,id);
+      if (since) next=Math.min(next,since + GRACE_MS - now());
     }
-    // 다른 방의 채팅이나 상태 갱신이 이어져도 이미 잡힌 만료 시점을 미루지 않는다.
-    if (!due.size && next === Infinity) { clearTimeout(timer); scheduledAt = Infinity; return; }
-    const delay = due.size ? 1200 : next + 50;
+    if (next === Infinity) { clearTimeout(timer); scheduledAt = Infinity; return; }
+    const delay = next <= 0 ? 1200 : next + 50;
     if (scheduledAt <= Date.now() + delay) return;
     clearTimeout(timer);
     scheduledAt = Date.now() + delay;
     timer = setTimeout(async () => {
       scheduledAt = Infinity;
-      if (!online) return;
-      await Promise.allSettled([...due].map(key => runTransaction(ref(db,'rooms/' + key),
-        room => online ? expireMembers(room,now()) : undefined, {applyLocally:false})));
+      if (!online || current!==seat) return;
+      const latest=rooms[current.room];
+      if (latest && latest.inviteId===room.inviteId) {
+        const path='rooms/'+current.room;
+        if (latest.hostId===current.id) {
+          await runTransaction(ref(db,path), data => {
+            if (online && current===seat && data?.hostId===current.id && data.inviteId===room.inviteId) {
+              return expireMembers(data,now());
+            }
+          },{applyLocally:false}).catch(()=>{});
+        } else if (candidate && latest.hostId===room.hostId) {
+          // 서버가 이전 방장의 연결 종료 시각과 유예 시간을 다시 확인한다.
+          const since=offlineSince(latest,latest.hostId);
+          if (since && now()-since>=GRACE_MS) {
+            await set(ref(db,path+'/hostId'),current.id).catch(()=>{});
+          }
+        }
+      }
       schedule();
     }, Math.min(delay,2147483647));
   }
@@ -125,7 +139,7 @@ export function createPresence({db, ref, onValue, onDisconnect, push, set, serve
       await hook.set(serverTimestamp());
       if (epoch !== generation) return;
       // 이전 탭이 뒤늦게 끊겨도 새 연결의 true는 유지된다.
-      await set(parent,{[key]:true});
+      await set(parent,{[key]:true,current:key});
       if (epoch !== generation) return;
       connecting = false;
       display();
@@ -169,6 +183,7 @@ export function createPresence({db, ref, onValue, onDisconnect, push, set, serve
       seat = {room,id};
       connecting = !online;
       display();
+      schedule();
       register();
     },
     leave() {
@@ -176,6 +191,8 @@ export function createPresence({db, ref, onValue, onDisconnect, push, set, serve
       clearTimeout(retry);
       disconnect?.cancel().catch(() => {});
       disconnect = seat = null;
+      clearTimeout(timer);
+      scheduledAt = Infinity;
       connecting = false;
       display();
     }
