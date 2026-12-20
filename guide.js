@@ -194,7 +194,7 @@
     labelVoice();
     if (!n || player.muted) return;
     const file = typeof n === 'number' ? String(n).padStart(2, '0') : 'guide/' + n;
-    const version = typeof n === 'string' ? '?v=greeting1' : '';
+    const version = typeof n === 'string' ? '?v=roomtalk1' : '';
     player.src = 'audio/dash/' + file + '.mp3' + version;
     player.play().catch(error => {
       if (playback !== request || player.muted || document.hidden) return;
@@ -220,7 +220,7 @@
     return el;
   }
 
-  // 완료 후에는 짧은 체험을 먼저 보여 주고, 전체 안내는 따로 선택할 수 있다.
+  // 완료 후에는 핵심 화면만 자동으로 보여 주고, 전체 안내는 따로 선택할 수 있다.
   const lobby = id('lobby-screen');
   const tour = id('lobby-tour');
   // 실제 게임과 같은 순서와 아이콘으로 보여 주되 연습 중에는 방이나 채팅에 연결하지 않는다.
@@ -246,13 +246,13 @@
 
   const allTips = [
     // 인사할 때는 단계를 세지 않는다. 화자와 파일은 로그인 상태에 따른 단계 순서와 무관하다.
-    [null, '조커 탐정 도트', '안녕! 도트예요. 로비는 제가 안내할게요! 대시, 방은 어디서 만들죠?', 5890, [0,980,2010,2430,2720,3870,4520,4800,5150], 'dot/hello'],
+    [null, '조커 탐정 도트', '안녕! 도트예요. 로비는 제가 안내할게요!', 3750, [0,980,2010,2430,2720], 'dot/welcome'],
     ['.create-mode', '개인전', '여기, 방 만들기요! 기본은 2~4명, 확장은 5~6명이에요. 네 명이면 팀전도 되죠, 도트?', 8000, [0,760,960,1990,2390,3820,4320,6080,6240,6720,7100,7470], 'lobby1'],
     ['.create-mode [data-value=team]', '2:2 팀전', '그럼요! 둘씩 한 팀이에요. 상대 팀의 패를 먼저 다 밝히면 이겨요!', 5090, [0,970,1370,1570,2600,2900,3150,3390,3660,3870,4430], 'dot/teams'],
     ['.create-tiles', '시작 타일', '그럼 시작 타일은요? 3장부터 5장까지! 자동은 4명까지 4장, 5명부터 3장이에요.', 7460, [0,330,710,1760,2440,3700,4100,4920,5590,6390], 'lobby3'],
     ['.create-log', '기록과 메모', '초보자 모드에선 지난 추리를 다시 볼 수 있어요. 기억 모드에선 내 메모만 보여요.', 5660, [0,430,1080,1380,1760,1980,2110,2280,3210,3530,4240,4440,4840], 'dot/memory'],
-    ['btn-open-join', '친구와 함께', '친구가 준 코드는 여기에 입력해요. 관전도 돼요! 대시, 초대는 어떻게 해요?', 5660, [0,370,500,920,1320,2380,2770,3540,4250,4620,5010], 'dot/join'],
-    ['btn-open-create', '방 초대', '대기실에서 초대 링크를 보내면 돼요! 방 코드를 복사해서 보내도 되고요.', 4910, [0,860,1170,1580,1980,2700,2920,3320,3890,4260], 'tour-invite'],
+    ['#join-sheet .lb-code4', '코드 입력', '친구가 준 코드는 여기에 입력해요. 관전도 돼요! 대시, 초대는 어떻게 해요?', 5660, [0,370,500,920,1320,2380,2770,3540,4250,4620,5010], 'dot/join'],
+    [null, '방 초대', '대기실에서 초대 링크를 보내면 돼요! 방 코드를 복사해서 보내도 되고요.', 4910, [0,860,1170,1580,1980,2700,2920,3320,3890,4260], 'tour-invite'],
     ['open-heading', '열린 방', '코드가 없어도 괜찮아요. 열린 방에서 자리가 있는 방을 눌러 보세요.', 4810, [0,390,800,1860,2110,2510,2910,3150,3470,3760], 'dot/rooms'],
     ['refresh-rooms', '새로고침', '새 방이 안 보이면 이 화살표로 목록을 새로고침해요.', 3550, [0,150,400,550,1010,1130,1620,2000], 'dot/refresh'],
     ['open-friends', '친구', '여기서 친구 목록을 봐요. 친구 추가는 상대 프로필에서 할 수 있어요.', 4980, [0,430,790,1250,2050,2350,2800,3110,3830,3970,4110], 'dot/friends'],
@@ -266,53 +266,68 @@
     ['tour-tools', '게임 화면 위쪽', '게임 중엔 위쪽에서 기록과 메모를 봐요. 친구와 할 땐 채팅도 돼요!', 5170, [0,310,680,1250,1740,2190,3080,3490,3640,3910,4380], 'dot/tools'],
     ['open-ai', 'AI 대전', '혼자 연습할 땐 AI 대전! 인원과 난이도를 고르면 돼요. 그럼, 원탁에서 봐요!', 6640, [0,330,750,1100,1760,2590,3040,3580,3970,4770,5370,5880], 'dot/ai'],
   ];
-  // 사용자가 누를 때마다 한 문답씩 진행한다. 연습용 선택은 실제 방 설정을 바꾸지 않는다.
-  const practice = [
-    ['lobby-secret', '물음표를 눌러요', '안녕! 도트예요. 로비에서 하나 맞혀 볼까요? 물음표 타일을 눌러 봐요!', 0, [0,870,1830,2360,2590,2860,3720,4170,4490,4800], 'dot/try-secret'],
-    ['btn-open-create', '방 만들기를 눌러요', '5가 나왔네요! 친구랑 할 방은 어디서 만들까요?', 0, [0,260,1280,1730,1850,2110,2530], 'try-room'],
-    ['.create-mode', '두 팀으로 나누려면?', '찾았네요! 넷이서 둘씩 팀을 나누려면요?', 0, [0,1050,1470,1850,2090], 'dot/try-team'],
-    ['btn-open-join', '코드 입력을 눌러요', '정답! 반대로, 친구가 방 코드를 보내 줬다면요?', 0, [0,790,1270,1670,1820,2130,2530], 'try-code'],
-    ['tour-tools', '메뉴를 눌러 봐요', '거기 맞아요! 게임 중엔 위쪽에 이런 메뉴가 있어요. 하나 눌러 볼까요?', 0, [0,280,1290,1570,1850,2290,2620,3140,3860,4180,4550], 'dot/try-tools'],
-    [null, '로비 체험 완료', '이제 준비 끝! 원탁에서 만나요!', 0, [0,280,660,1150,1680], 'dot/try-end'],
-  ];
+  // 짧은 안내에서는 바로 사용할 화면만 재생한다. 전체 안내에서는 초대 방법도 문답으로 잇는다.
+  const essentials = allTips.filter(tip =>
+    ['dot/welcome', 'lobby1', 'dot/teams', 'dot/join', 'dot/tools'].includes(tip[5])
+  ).map(tip => tip[5] === 'dot/join'
+    ? [tip[0], tip[1], '친구가 준 코드는 여기에 입력해요. 관전도 돼요!', 3500, [0,370,500,920,1320,2380,2770], 'dot/code']
+    : tip);
   const feedback = {
-    hint:['.create-mode [data-value=team]', '팀전을 골라 봐요', '개인전은 각자 겨뤄요. 이번엔 팀전을 골라 봐요!', 0, [0,490,750,1620,2010,2400,2660], 'dot/try-hint'],
     log:['tour-tools', '지난 추리 확인', '기록! 초보자 모드에선 지난 추리를 다시 볼 수 있어요.', 0, [0,760,1120,1660,1930,2340,2620,2780,2940], 'try-log'],
     notes:['tour-tools', '나만 보는 메모', '메모! 후보 숫자를 적어 둬요. 나만 볼 수 있어요.', 0, [0,1050,1450,1750,2050,2510,2780,2920,3100], 'try-notes'],
     chat:['tour-tools', '친구와 대화', '채팅! 친구랑 이야기해요. 팀전엔 팀 채팅도 돼요.', 0, [0,750,1170,2080,2500,2690,3250], 'try-chat'],
   };
   const mystery = id('lobby-secret');
-  const sheet = id('create-sheet');
+  const create = id('create-sheet'), join = id('join-sheet');
   const walkthrough = id('tour-create');
   const tourHome = tour.parentElement;
-  let locked;
-  // 원래 설정창을 그대로 빌리되, 코드를 뽑는 실제 열기 동작은 실행하지 않는다.
-  function showCreateGuide(show) {
-    if (show === walkthrough.open) return;
-    if (show) {
-      locked = sheet.querySelectorAll('.create-code, .create-watch, #btn-create-room, .create-log, .create-tiles');
-      locked.forEach(el => el.inert = true);
-      sheet.querySelectorAll('.create-code .lb-code4 input').forEach((input, i) => input.placeholder = '1720'[i]);
-      walkthrough.append(sheet, tour);
-      sheet.classList.add('open');
-      sheet.scrollTop = 0;
-      walkthrough.showModal();
-      id('create-title').focus({preventScroll:true});
-    } else {
+  let activeSheet = null, returnSheet;
+  // 실제 창을 잠시 옮긴다. 방을 뽑거나 입력값을 건드리지 않고 예시 코드만 보여 준다.
+  function showGuideSheet(sheet) {
+    if (activeSheet === sheet) return;
+    const previous = activeSheet;
+    if (previous) returnSheet();
+    activeSheet = sheet;
+    if (!sheet) {
       walkthrough.close();
+      tourHome.append(tour);
+      id(previous === join ? 'btn-open-join' : 'btn-open-create').focus({preventScroll:true});
+      return;
+    }
+    const anchor = document.createComment(sheet.id);
+    sheet.before(anchor);
+    const code = sheet.querySelector('.lb-code4');
+    const example = code.cloneNode(true);
+    example.querySelectorAll('input').forEach((input, i) => {
+      input.value = '';
+      input.placeholder = '1720'[i];
+    });
+    code.replaceWith(example);
+    const locked = sheet.querySelectorAll(':scope > :not(.create-header, .dismiss-sheet, h3, .lb-label, [inert])');
+    locked.forEach(el => el.inert = true);
+    returnSheet = () => {
       sheet.classList.remove('open');
       locked.forEach(el => el.inert = false);
-      sheet.querySelectorAll('.create-code .lb-code4 input').forEach(input => input.removeAttribute('placeholder'));
-      walkthrough.before(sheet);
-      tourHome.append(tour);
-      (tourTarget?.matches('button') && !sheet.contains(tourTarget) ? tourTarget : id('btn-open-create')).focus({preventScroll:true});
+      example.replaceWith(code);
+      anchor.replaceWith(sheet);
+      returnSheet = null;
+    };
+    walkthrough.setAttribute('aria-label', sheet === join ? '코드 입력 안내' : '방 만들기 안내');
+    walkthrough.prepend(sheet);
+    sheet.classList.add('open');
+    sheet.scrollTop = 0;
+    if (!walkthrough.open) {
+      walkthrough.append(tour);
+      walkthrough.showModal();
     }
+    sheet.querySelector('#create-title, .dismiss-sheet').focus({preventScroll:true});
   }
   walkthrough.addEventListener('cancel', e => { e.preventDefault(); stopTour(); });
-  let tips, tourIndex = -1, tourTimer, tourTarget, pendingTour = false, response;
-  const practicing = () => tips === practice;
+  let tips, tourIndex = -1, tourTimer, tourTarget, pendingTour = false, response, requestedTip;
   const inCard = () => tour.contains(tourTarget);
-  let tourRetry = false;
+  let tourRetry = false, tipEnded = false;
+  // ended 속성은 이벤트가 전달되기 직전에도 true일 수 있다. 마지막 자막 처리까지 마친 뒤 넘긴다.
+  player.addEventListener('ended', () => { if (tourIndex >= 0) tipEnded = true; });
   function retryTip() {
     tourRetry = true;
     dash?.finishCaption();
@@ -334,11 +349,12 @@
     arrow.hidden = false;
   }
   function positionTip() {
-    if (walkthrough.open) tourTarget.scrollIntoView({block:'nearest'});
+    if (activeSheet && activeSheet.contains(tourTarget)) tourTarget.scrollIntoView({block:'nearest'});
     pointAtLobby();
   }
   const layout = new ResizeObserver(positionTip);
-  layout.observe(sheet);
+  layout.observe(create);
+  layout.observe(join);
   layout.observe(lobby);
   layout.observe(tour);
   window.addEventListener('resize',positionTip);
@@ -350,12 +366,13 @@
     tourIndex = -1;
     playback++;
     arrow.hidden = true;
-    lobby.classList.remove('tour-hero','tour-practice');
+    lobby.classList.remove('tour-hero');
+    requestedTip = null;
     dash?.finishCaption();
     tourTarget?.classList.remove('tour-focus');
     player.pause();
     soundPlaying = null;
-    if (walkthrough.open) showCreateGuide(false);
+    if (activeSheet) showGuideSheet(null);
     else if (tour.contains(document.activeElement)) {
       const focus = tourTarget?.matches('button,[tabindex]') ? tourTarget : id('open-rules-lobby');
       focus.focus({preventScroll:true});
@@ -371,13 +388,13 @@
     clearTimeout(tourTimer);
     if (index >= tips.length) return stopTour(true);
     tourIndex = index;
-    tourRetry = false;
+    tourRetry = tipEnded = false;
     response = reply;
     const [target, heading, message, duration, starts, file] = feedback[reply] || tips[index];
-    const quick = practicing();
+    requestedTip = null;
     const done = index === tips.length - 1;
-    id('tour-prev').hidden = !index || (quick && done);
-    id('tour-all').hidden = !quick || (!!index && !done);
+    id('tour-prev').hidden = !index;
+    id('tour-all').hidden = tips !== essentials || !!index;
     preview.hidden = target !== preview.id;
     for (const [i,button] of Array.from(preview.children).entries()) {
       button.setAttribute('aria-pressed',String(reply === lessons[i][0]));
@@ -389,14 +406,12 @@
     }
     lobby.classList.toggle('tour-hero', target === 'practice-lobby' || target === 'lobby-secret');
     tourTarget?.classList.remove('tour-focus');
-    const inSheet = target?.startsWith('.') ?? false;
-    tourTarget = inSheet ? sheet.querySelector(target) : target && id(target);
-    showCreateGuide(inSheet);
+    showGuideSheet(target?.startsWith('.') ? create : target?.startsWith('#join-sheet') ? join : null);
+    tourTarget = activeSheet ? activeSheet.querySelector(target) : target && id(target);
     tourTarget?.classList.add('tour-focus');
-    id('tour-step').textContent = quick ? (done ? '완료' : '연습 ' + (index + 1) + ' / ' + (tips.length - 1))
-      : index ? index + ' / ' + (tips.length - 1) : '';
+    id('tour-step').textContent = index ? index + ' / ' + (tips.length - 1) : '';
     id('tour-topic').textContent = heading;
-    id('tour-skip').hidden = quick && done;
+    id('tour-skip').hidden = done;
     id('tour-next').textContent = done ? '완료' : '다음';
     id('tour-voice').textContent = player.muted ? '음성 켜기' : '음성 끄기';
     dash?.show(id('tour-cast'), index ? 4 : 0);
@@ -408,14 +423,12 @@
     const opening = id('tour-line').firstElementChild;
     if (opening) opening.style.opacity = '1';
 
-    // 체험 중에는 음성이 끝나도 사용자를 기다린다. 음원이 멈추면 자막과 재시도 버튼을 보여 준다.
-    const waitForInput = quick || !!reply;
+    // 재생이 끝나면 자동으로 진행한다. 음소거·재생 실패 시 자막을 읽을 시간을 준다.
+    const next = () => showTip(requestedTip ?? index + 1);
+    const minimum = duration || Math.max(3000, starts[starts.length - 1] + 900);
     let position = 0, lastProgress = performance.now();
     function advanceTip() {
-      if (player.muted || tourRetry || player.ended) {
-        if (!waitForInput) showTip(index + 1);
-        return;
-      }
+      if (player.muted || tourRetry || tipEnded) return next();
       const now = performance.now();
       if (player.currentTime > position) {
         position = player.currentTime;
@@ -424,78 +437,78 @@
       if (player.error || now - lastProgress >= 4500) {
         player.pause();
         retryTip();
-        if (!waitForInput) tourTimer = setTimeout(() => showTip(index + 1), duration);
+        tourTimer = setTimeout(next, minimum);
         return;
       }
-      tourTimer = setTimeout(advanceTip, 150);
+      tourTimer = setTimeout(advanceTip, 100);
     }
-    tourTimer = setTimeout(advanceTip, duration || 400);
+    tourTimer = setTimeout(advanceTip, minimum);
   }
 
-  function startTour(quick = true) {
+  function fullTour() {
+    const guest = id('account-bar').getAttribute('role') === 'group';
+    return allTips.filter(([target,,,,,file]) => {
+      if (target === 'account-bar') return file === (guest ? 'dot/guest' : 'dot/profile');
+      if (target === 'open-friends') return !guest && !id(target).hidden;
+      return true;
+    });
+  }
+  function startTour() {
     if (!lobby || lobby.classList.contains('hidden') || !stage.hidden || dialog.open ||
         document.querySelector('dialog[open], .lb-sheet.open')) return;
     clearTimeout(tourTimer);
     tour.classList.remove('leaving');
     tour.hidden = false;
-    const guest = id('account-bar').getAttribute('role') === 'group';
-    lobby.classList.toggle('tour-practice', quick);
-    tips = quick ? practice : allTips.filter(([target,,,,,file]) => {
-      if (target === 'account-bar') return file === (guest ? 'dot/guest' : 'dot/profile');
-      if (target === 'open-friends') return !guest && !id(target).hidden;
-      return true;
-    });
+    tips = essentials;
     showTip(0);
   }
-  id('tour-prev').onclick = () => showTip(Math.max(0,tourIndex - 1));
-  id('tour-all').onclick = () => startTour(false);
-  id('tour-next').onclick = () => {
-    if (practicing() && tourTarget === mystery) mystery.click();
-    else showTip(tourIndex + 1);
+  id('tour-prev').onclick = () => showTip(Math.max(0,(requestedTip ?? tourIndex) - 1));
+  id('tour-all').onclick = () => {
+    // 첫 인사는 두 경로가 같으므로 재생을 다시 시작하지 않는다.
+    tips = fullTour();
+    id('tour-all').hidden = true;
+    id('tour-step').textContent = '전체 안내';
   };
-  // 원래의 타일 뒤집기 핸들러가 먼저 실행된 뒤에만 다음 질문으로 넘어간다.
-  lobby.addEventListener('click', event => {
-    if (tourIndex >= 0 && practicing() && tourTarget === mystery && mystery.contains(event.target)) {
-      showTip(tourIndex + 1);
-    }
-  });
+  id('tour-next').onclick = () => showTip(requestedTip ?? tourIndex + 1);
   id('tour-skip').onclick = () => stopTour(true);
   id('tour-voice').onclick = () => {
-    if (tourRetry) return showTip(tourIndex, response);
+    if (tourRetry) return showTip(requestedTip ?? tourIndex, response);
     player.muted = !player.muted;
     save('davinci_dash_mute', player.muted ? 'yes' : 'no');
     if (player.muted) {
       player.pause();
       dash?.finishCaption();
       id('tour-voice').textContent = '음성 켜기';
-    } else showTip(tourIndex, response);
+      if (requestedTip != null) showTip(requestedTip);
+    } else showTip(requestedTip ?? tourIndex, response);
   };
   document.addEventListener('click', e => {
     if (tourIndex < 0 || tour.contains(e.target) || mystery.contains(e.target)) return;
     if (walkthrough.open && walkthrough.contains(e.target)) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (e.target.closest('#close-create')) return stopTour();
-      const mode = e.target.closest('.create-mode button');
-      if (mode && practicing()) {
-        if (mode.dataset.value === 'team') showTip(tourIndex + 1);
-        else showTip(tourIndex, 'hint');
-      }
+      if (e.target.closest('#close-create, .dismiss-sheet')) stopTour();
       return;
     }
     const button = e.target.closest('button,[role="button"],a');
     if (!button) return;
-    if (!practicing() || !tourTarget || !lobby.contains(button) || button.id === 'practice-lobby') return stopTour();
-    // 체험 중에는 방 만들기·참가·로그아웃 등 실제 버튼의 부작용을 막는다.
+    if (button.id !== 'btn-open-create' && button.id !== 'btn-open-join') return stopTour();
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (tourTarget === button) showTip(tourIndex + 1);
-    else {
-      id('tour-step').textContent = '금색 표시를 눌러요';
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        tourTarget.animate([{opacity:1},{opacity:.58},{opacity:1}], {duration:340});
-      }
-    }
+    const opening = button.id === 'btn-open-create';
+    const index = tips.findIndex(([target]) => target === (opening ? '.create-mode' : '#join-sheet .lb-code4'));
+    if (player.muted || tipEnded || tourRetry) return showTip(index);
+    response = null;
+    // 누른 창은 즉시 열고, 진행 중인 한마디가 끝나면 그 창의 설명을 잇는다.
+    requestedTip = index;
+    tourTarget?.classList.remove('tour-focus');
+    tourTarget = null;
+    arrow.hidden = true;
+    preview.hidden = true;
+    id('tour-all').hidden = true;
+    id('tour-next').textContent = '다음';
+    id('tour-skip').hidden = false;
+    showGuideSheet(opening ? create : join);
   }, true);
   document.addEventListener('keydown', e => {
     if (tourIndex >= 0 && e.key === 'Escape') stopTour();
@@ -937,7 +950,7 @@
       if (document.hidden) {
         clearTimeout(tourTimer);
         player.pause();
-      } else showTip(tourIndex, response);
+      } else showTip(requestedTip ?? tourIndex, requestedTip == null ? response : null);
       return;
     }
     if (document.hidden) {
