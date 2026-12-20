@@ -21,26 +21,12 @@ HTML 파일 하나로 동작하며, 실시간 통신은 Firebase Realtime Databa
 4. 맞히면 그 타일이 공개되고 한 번 더 추리할 수 있습니다. 틀리면 방금 뽑은 타일을 공개하고 차례가 넘어갑니다.
 5. 상대의 타일을 모두 맞히면 승리합니다.
 
-## 실행 방법
+## 실행과 배포
 
-`index.html` 파일을 브라우저로 열면 바로 실행됩니다.
+- 로그인과 실제 데이터베이스 없이 확인할 때는 저장소 루트에서 `python -m http.server 8000 --bind 127.0.0.1`을 실행하고 [모의 대전](http://127.0.0.1:8000/prototype/sim/index.html)이나 [튜토리얼 검사](http://127.0.0.1:8000/prototype/sim/guide-qa.html)를 엽니다.
+- 실제 로그인은 Firebase Authentication을, 게임 동기화는 Realtime Database를 사용합니다. 저장소의 원본 HTML에는 로그인용 웹 키가 없습니다. 실제 로그인은 빌드한 사이트에서만 사용하세요.
+- GitHub Pages의 배포 소스는 **GitHub Actions**로 설정합니다. 저장소 Actions secret `FIREBASE_WEB_KEY`에는 이 프로젝트에 등록된 Firebase 웹 키만 사용합니다. 이 값은 배포 후 브라우저에서 보입니다. 음성, 생성형 AI, 서비스 계정 등 비밀 키는 넣지 마세요.
+- `main`에 반영하면 배포 전에 추적 파일과 테스트를 검사합니다. `node scripts/build-pages.mjs`는 등록한 웹 키의 SHA-256 지문을 확인하고 `_site/`에 공개용 파일만 생성합니다. 웹 키를 교체할 때는 공개용 키가 맞는지 확인하고 지문도 갱신합니다. 기존 `_site/`가 없는 깨끗한 작업 폴더에서 실행하세요.
+- 새로 복제한 저장소는 기존 훅 설정을 먼저 확인하고 `git config --local core.hooksPath .githooks`로 커밋 전 검사를 켭니다. `node scripts/check-keys.mjs --staged`로 커밋 예정인 전체 파일을 직접 검사할 수도 있습니다. 패턴 검사로 모든 종류의 비밀값을 찾을 수는 없습니다.
 
-로컬 서버로 띄우려면:
-
-```bash
-python -m http.server 8000
-```
-
-이후 브라우저에서 `http://localhost:8000` 으로 접속합니다.
-
-## 기술 스택
-
-- HTML / CSS / JavaScript (프레임워크 없음, 단일 파일)
-- Firebase Realtime Database (실시간 동기화)
-- Firebase Authentication (익명 로그인)
-
-## 참고
-
-Firebase 웹 설정값(apiKey 등)은 클라이언트에 공개되도록 설계된 값이라 코드에 포함되어 있습니다.
-다만 데이터 보호는 **Firebase 콘솔의 보안 규칙(Security Rules)** 으로 해야 하므로,
-규칙이 테스트 모드(누구나 읽기/쓰기 허용)로 열려 있지 않은지 확인하는 것을 권장합니다.
+웹 키는 프로젝트를 식별합니다. [Firebase 웹 키 가이드](https://firebase.google.com/docs/projects/api-keys)에 따라 사용 API를 제한하고 [데이터베이스 보안 규칙](https://firebase.google.com/docs/database/security)을 별도로 관리하세요. 키를 파일에서 지워도 과거 Git 기록은 바뀌지 않습니다.

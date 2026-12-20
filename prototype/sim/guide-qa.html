@@ -158,11 +158,12 @@ button.onclick = async () => {
     await hear('ask.mp3');
     check(find('#guide-title').textContent.startsWith('대시'),'상대 추리 설명은 대시에게 복귀');
     await hear('teach-log.mp3');
+    check(find('#guide-line').textContent.endsWith('그렇죠, 도트?'),'대시가 기록 설명을 마치며 도트에게 질문');
     const activeTool = () => find('#guide-tools [aria-pressed=true]').textContent;
     check(activeTool()==='기록' && find('#guide-tools p').textContent.includes('검은 5'),'방금 틀린 추리가 기록 탭 예시로 표시');
     await hear('notes.mp3');
     check(activeTool()==='메모' && audio.src.includes('/dot/') && find('#guide-title').textContent.startsWith('도트') &&
-      find('#guide-line').textContent.includes('후보랑 제외할 숫자'),'도트가 개인 메모 사용법 안내');
+      find('#guide-line').textContent.startsWith('맞아요!') && find('#guide-line').textContent.includes('후보랑 제외할 숫자'),'도트가 답한 뒤 개인 메모 사용법 안내');
     find('#guide-tools button:first-child').click();
     check(activeTool()==='기록' && voiceFile()==='teach-log.mp3','이전 탭 직접 선택과 설명 재생');
     find('#guide-tools button:last-child').click();
@@ -223,10 +224,10 @@ button.onclick = async () => {
       '인사 후 별도 클릭 없이 대시가 답변');
     const tourText = () => [...find('#tour-line').children].filter(w => w.style.opacity === '1').map(w=>w.textContent).join('');
     if (!frame.contentWindow.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      await until(()=>tourText().startsWith('먼저, 방 만들기에서'),'음성에 맞춘 첫 구절 누락');
+      await until(()=>tourText().startsWith('여기, 방 만들기요!'),'음성에 맞춘 첫 구절 누락');
       check(!tourText().includes('확장'),'첫 구절에서 뒷문장을 미리 보여 주지 않음');
-      await until(()=>tourText().includes('기본'),'인원 설명 자막 누락');
-      check(audio.currentTime>3 && !tourText().includes('확장'),'녹음의 실제 재생 시간에 따라 다음 어절 표시');
+      await until(()=>tourText().includes('2~4명'),'인원 설명 자막 누락');
+      check(audio.currentTime>1.8 && !tourText().includes('확장'),'녹음의 실제 재생 시간에 따라 다음 어절 표시');
     }
     check(!find('#lobby-tour').hidden && find('#btn-open-create').classList.contains('tour-focus') &&
       find('#guide-stage').hidden && !find('.game-container').inert,'완료하면 로비의 방 만들기를 직접 안내');

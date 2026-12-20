@@ -1,0 +1,44 @@
+name: Publish game
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node scripts/check-keys.mjs --staged
+      - run: node --test prototype/sim/*.test.mjs prototype/sim/*.test.cjs
+      - run: node scripts/build-pages.mjs
+        env:
+          FIREBASE_WEB_KEY: ${{ secrets.FIREBASE_WEB_KEY }}
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.release.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Publish
+        id: release
+        uses: actions/deploy-pages@v4

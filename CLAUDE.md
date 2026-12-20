@@ -2,7 +2,7 @@
 
 보드게임 **다빈치 코드**의 웹 구현. Firebase Realtime Database로 실시간 멀티플레이를 한다.
 
-- 배포: GitHub Pages가 `main` 브랜치를 그대로 서빙한다 → https://jade17164-tech.github.io/davinci-code-online/
+- 배포: GitHub Actions가 `main`의 소스를 검사하고 공개용 `_site/`만 GitHub Pages에 배포한다 → https://jade17164-tech.github.io/davinci-code-online/
 - `main`에 푸시하면 **곧바로 배포된다.** 큰 변경은 브랜치에서 작업하고 확인한 뒤 합칠 것.
 
 ## 파일
