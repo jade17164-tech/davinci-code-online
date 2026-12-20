@@ -11,9 +11,10 @@ window.createDash = function(player) {
   let distance = 0, direction = .65, waveAmount = 0;
   let hitArea, helloUntil = 0, onLogin = false;
   let surpriseAt = -Infinity, correctAt = -Infinity, sweat, gasp;
-  let result, frown, reaction, glasses, dot, dotLoading;
+  let result, frown, reaction, glasses, dot, dotLoading, crown;
   let actors, guidingDot = false, dotStart = 0;
-  let lastStage, lastActor, entranceAt = -Infinity, pivot;
+  let lastStage, pivot;
+  const inTour = () => host?.id === 'tour-cast';
   const resultSeconds = 1.8;
   const confetti = [];
   const clamp = n => Math.max(0,Math.min(1,n));
@@ -28,24 +29,35 @@ window.createDash = function(player) {
     const u = clamp((t-a)/(b-a));
     return u*u*(3-2*u);
   }
-  // 캐릭터 전체를 몸 중심으로 회전한다. 같은 화자의 다음 문장에는 다시 등장하지 않는다.
+  // 입장 변환은 각자의 중심을 기준으로 한다. 말할 차례가 바뀌어도 다시 구르지 않는다.
+  function addActor(actor) {
+    const group = new THREE.Group();
+    group.add(actor);
+    actors.add(group);
+  }
   function entrance(now) {
-    const actor = dot?.scene.visible ? dot.scene : root;
     const stage = table || host;
-    if (lastStage !== stage || lastActor !== actor) {
-      lastActor = actor;
-      lastStage = stage;
-      entranceAt = now;
+    for (const group of actors.children) {
+      const actor = group.children[0];
+      if (!actor.visible) {
+        group.userData.arrival = null;
+        continue;
+      }
+      if (lastStage !== stage || group.userData.arrival == null) group.userData.arrival = now;
+      arrive(group, actor, now);
     }
+    lastStage = stage;
+  }
+  function arrive(group, actor, now) {
     const roll = actor !== root;
     const duration = roll ? 580 : 450;
-    const t = (now-entranceAt)/duration;
+    const t = (now-group.userData.arrival)/duration;
     if (result || reduced.matches || t >= 1) {
-      if (entranceAt !== -Infinity) {
-        actors.position.set(0,0,0);
-        actors.rotation.set(0,0,0);
-        actors.scale.setScalar(1);
-        entranceAt = -Infinity;
+      if (group.userData.arrival !== -Infinity) {
+        group.position.set(0,0,0);
+        group.rotation.set(0,0,0);
+        group.scale.setScalar(1);
+        group.userData.arrival = -Infinity;
       }
       return;
     }
@@ -54,14 +66,14 @@ window.createDash = function(player) {
     const land = arc(t,.72,.89);
     const bounce = arc(t,.89,1);
     const size = 1-(roll ? .39 : .26)*travel-.13*jump;
-    actors.rotation.set(-.22*jump, (roll ? -.28 : .36)*travel,
+    group.rotation.set(-.22*jump, (roll ? -.28 : .36)*travel,
       (roll ? 2*Math.PI : -.28)*travel + (roll ? -.09 : .08)*land);
-    actors.scale.set(size+.04*land,size-.08*land+.02*bounce,size);
+    group.scale.set(size+.04*land,size-.08*land+.02*bounce,size);
     pivot.copy(actor.position);
     pivot.y -= .45*actor.scale.y;
-    actors.position.copy(pivot).multiply(actors.scale).applyQuaternion(actors.quaternion).negate().add(pivot);
-    actors.position.x -= (roll ? 1.12 : .5)*travel;
-    actors.position.y += (roll ? .17 : .41)*jump - .56*travel - .12*land + .05*bounce;
+    group.position.copy(pivot).multiply(group.scale).applyQuaternion(group.quaternion).negate().add(pivot);
+    group.position.x -= (roll ? 1.12 : .5)*travel;
+    group.position.y += (roll ? .17 : .41)*jump - .56*travel - .12*land + .05*bounce;
   }
   function victoryMotion(t) {
     return {
@@ -146,20 +158,18 @@ window.createDash = function(player) {
     const lift = victory?.jump || 0;
     root.position.x = -4.51 + .16*sin(root.position.z) + .044*walk*sin(beat);
     root.position.y = 2.64*root.scale.y + .96*lift;
+    if (dot) guideDotPose();
     const source = project(root.position);
     if (hitArea) {
-      const height = Math.abs(project(root.position.clone().addScaledVector(up,1)).y-source.y);
+      const actor = guidingDot && dot ? dot.scene : root;
+      const anchor = project(actor.position);
+      const height = Math.abs(project(actor.position.clone().addScaledVector(up,1)).y-anchor.y);
       hitArea.style.width = Math.max(44,height*3.2)+'px';
       hitArea.style.height = Math.max(44,height*4.5)+'px';
-      hitArea.style.left = source.x+'px';
-      hitArea.style.top = source.y+height*.35+'px';
-    }
-    if (guidingDot && dot) {
-      time += dt;
-      guideDotPose();
+      hitArea.style.left = anchor.x+'px';
+      hitArea.style.top = anchor.y+height*.35+'px';
     }
     entrance(performance.now());
-    if (guidingDot && dot) return;
     if (target) {
       const dx = target.x-source.x;
       const dy = target.y-source.y;
@@ -184,7 +194,7 @@ window.createDash = function(player) {
     const lift = victory?.jump || 0;
     time += dt;
     const t = time;
-    const talking = !player.paused && !player.ended;
+    const talking = !guidingDot && !player.muted && !player.paused && !player.ended;
     const a = player.currentTime;
     const moving = !reduced.matches;
     const explaining = [4,5,7,8,9,12,13,14,15].includes(step);
@@ -433,51 +443,69 @@ window.createDash = function(player) {
     piece(new THREE.BoxGeometry(.215,.08,.12),frame,0,.348,.51);
     return rig;
   }
-  // 도트가 등장하는 안내 또는 실전 대화에서만 한 번 준비한다.
+  // 로비, 안내, 실전, 결과 화면이 같은 도트 모델과 애니메이션을 쓴다.
   function prepareDot() {
-    if (dot || dotLoading || !renderer) return;
-    dotLoading = loadDot().catch(() => {}).finally(() => { dotLoading = null; });
+    if (dot || !renderer) return;
+    return dotLoading ||= loadDot().catch(() => {}).finally(() => { dotLoading = null; });
   }
   async function loadDot() {
     const {scene, animations} = await new THREE.GLTFLoader().loadAsync('icons/dot.glb?v=1');
     const mouth = scene.getObjectByName('Mouth');
     if (!mouth || !animations.length) return;
     const adjusted = new Set();
-    scene.traverse(({material}) => {
+    scene.traverse(mesh => {
+      if (mesh.isMesh) mesh.castShadow = true;
+      const {material} = mesh;
       if (!material || adjusted.has(material)) return;
       if (material.name === 'Pearl' || material.name === 'Glove') material.color.multiplyScalar(.58);
       adjusted.add(material);
     });
+    // 발은 펠트에 붙인 채 허리를 기준으로 상체와 두 팔만 함께 기울인다.
+    const boot = scene.getObjectByName('BootL');
+    const soleHeight = -new THREE.Box3().setFromObject(boot).min.y;
+    const waist = new THREE.Group(), torso = new THREE.Group();
+    waist.position.y = -1.34;
+    torso.position.y = -waist.position.y;
+    boot.parent.add(waist);
+    waist.add(torso);
+    for (const name of ['Body','ArmL','ArmR','ForearmL','ForearmR','Hand','Wave']) {
+      torso.add(scene.getObjectByName(name));
+    }
     scene.visible = false;
     scene.position.y = -.22;
     const mixer = new THREE.AnimationMixer(scene);
     mixer.clipAction(animations[0]).play();
-    actors.add(scene);
-    dot = {scene, mouth, mixer};
+    addActor(scene);
+    const face = {};
+    for (const name of ['Beret','EyeL','EyeR','LookL','LookR','LidR','BrowL','BrowR']) {
+      face[name] = scene.getObjectByName(name);
+    }
+    const pout = mouth.getObjectByName('Smile').clone();
+    pout.rotation.z = Math.PI;
+    pout.scale.set(.82,.52,1);
+    pout.position.set(0,-.39,.36);
+    pout.visible = false;
+    mouth.parent.add(pout);
+    dot = {scene, mouth, mixer, waist, soleHeight, face, pout};
     // 로딩 도중 건너뛰거나 다른 화면으로 옮겼다면 화자를 바꾸지 않는다.
-    if (guidingDot) selectGuide(true, true);
+    if (table || inTour()) selectGuide(guidingDot, true);
   }
 
-  function selectGuide(isDot, loaded = false) {
-    if (isDot === guidingDot && !loaded) return;
+  function selectGuide(isDot, refresh = false) {
+    if (isDot === guidingDot && !refresh) return;
     guidingDot = isDot;
-    if (isDot) prepareDot();
     if (!renderer) return;
-    if (isDot && !dot) host?.classList.remove('dash-ready');
-    root.visible = !isDot || (!dot && !!table);
-    if (dot) {
-      dot.scene.visible = isDot;
-      dot.scene.position.set(0,-.22,0);
-      dot.scene.rotation.set(0,0,0);
-      dot.scene.scale.setScalar(1);
-    }
-    dotStart = performance.now();
+    const paired = !!table || inTour();
+    if (paired) prepareDot();
+    root.visible = true;
+    if (dot) dot.scene.visible = paired;
+    if (refresh || isDot) dotStart = performance.now();
     last = 0;
     start();
   }
   function guideDotPose() {
     const t = (performance.now()-dotStart)/1000;
-    const speaking = !player.muted && !player.paused && !player.ended;
+    const speaking = guidingDot && !player.muted && !player.paused && !player.ended;
     const still = reduced.matches;
     // 인사가 끝나도 입 모양은 남은 대사의 실제 음량을 따라간다.
     dot.mixer.setTime(still ? .65 : Math.min(1.88,t));
@@ -488,13 +516,107 @@ window.createDash = function(player) {
     const body = dot.scene;
     const sway = still ? 0 : .03*sin(3*t);
     if (table) {
-      body.position.copy(root.position);
-      body.position.y += sway;
-      body.scale.copy(root.scale);
-      body.rotation.set(-.35,.25,sway);
+      body.scale.setScalar(.76);
+      body.position.set(4.48,dot.soleHeight*body.scale.y,1.04);
+      body.rotation.set(0,-.25,0);
+      dot.waist.rotation.set(-.30,0,sway);
     } else {
       body.position.y = -.22 + sway;
       body.rotation.z = sway;
+    }
+  }
+
+  // 원형 띠의 윗단을 세워 정면에는 세 봉우리가 보이게 한다.
+  function makeCrown() {
+    const rig = new THREE.Group();
+    const gold = new THREE.MeshPhongMaterial({
+      color:0xffaf18, emissive:0x6c3403, specular:0xfff1a4, shininess:22, side:THREE.DoubleSide
+    });
+    const trim = new THREE.MeshPhongMaterial({color:0xffda54, emissive:0x84430a, specular:0xfff6cb});
+    const band = new THREE.CylinderGeometry(.79,.62,1,48,1,true);
+    const vertices = band.attributes.position;
+    const bead = new THREE.SphereGeometry(.085,12,8);
+    for (let i=0; i<vertices.count; i++) {
+      if (vertices.getY(i) < 0) {
+        vertices.setY(i,0);
+        continue;
+      }
+      const z = vertices.getZ(i);
+      const height = .32 + Math.pow(Math.abs(Math.cos(i*Math.PI/12)),3)*(.32+.21*z);
+      vertices.setY(i,height);
+      if (i%12===0 && i<48) {
+        const pearl = new THREE.Mesh(bead,trim);
+        pearl.position.fromBufferAttribute(vertices,i);
+        rig.add(pearl);
+      }
+    }
+    band.computeVertexNormals();
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.636,.063,8,40),trim);
+    rim.rotation.x = Math.PI/2;
+    rim.position.y = .052;
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.165),
+      new THREE.MeshPhongMaterial({color:0xea163e, emissive:0x700322, specular:0xffceda, flatShading:true}));
+    gem.scale.set(.86,1.2,.82);
+    gem.position.set(0,.34,.72);
+    rig.add(new THREE.Mesh(band,gold),rim,gem);
+    rig.scale.z = .78;
+    return rig;
+  }
+
+  // 고개를 숙일 때 모자에서 미끄러진 뒤에는 머리와 독립된 궤적으로 떨어진다.
+  function dropCrown(t) {
+    const side = result.isDot ? -1 : 1; // 도트의 돋보기를 피해 반대쪽으로
+    if (!result.release) {
+      const slip = ease(t,.12,.46);
+      crown.position.x = (result.isDot ? -.13 : 0) + side*.78*slip;
+      crown.position.z = .34*slip;
+      crown.rotation.z = -side*.25*slip;
+      if (t < .42) return;
+      world.attach(crown);
+      result.release = {position:crown.position.clone(), rotation:crown.rotation.clone()};
+    }
+    const {position,rotation} = result.release;
+    const fall = clamp((t-.42)/.56);
+    const bounce = arc(t,.98,1.29);
+    const settle = ease(t,.98,1.36);
+    const roll = ease(t,.42,.98);
+    // 시간 기준으로 계산해 건너뛰거나 프레임이 빠져도 같은 위치에서 멈춘다.
+    crown.position.set(
+      position.x + (side*1.35-position.x)*fall + side*.09*settle,
+      position.y + (-2.16-position.y)*fall*fall + .36*bounce - .39*settle,
+      position.z + (1.42-position.z)*roll
+    );
+    crown.rotation.set(
+      rotation.x + (.15-rotation.x)*roll - .25*bounce,
+      rotation.y + (side*.18-rotation.y)*roll,
+      rotation.z + (-side*1.02-rotation.z)*roll + side*(.84*settle+.29*bounce)
+    );
+  }
+
+  function dotResultPose(t, won) {
+    const {scene, mixer, waist, mouth, pout, face} = dot;
+    const {EyeL, EyeR, LookL, LookR, LidR, BrowL, BrowR} = face;
+    // 승리 때만 원본 손 인사를 재생한다. 패배 때는 돋보기를 내린 자세에서 고개를 숙인다.
+    mixer.setTime(won ? Math.min(t,1.26) : .1);
+    mouth.visible = won;
+    pout.visible = !won;
+    if (won) {
+      const {crouch, jump, cheer, wink} = victoryMotion(t);
+      scene.position.y = .5*jump;
+      waist.position.y = -1.34-crouch;
+      waist.rotation.set(-.08*jump, .24*jump, .095*jump);
+      EyeR.scale.y = Math.max(.001,1-wink);
+      LidR.scale.setScalar(Math.max(.001,wink));
+      mouth.scale.y = .75+.43*cheer+.26*jump;
+    } else {
+      const dip = ease(t,.02,.70)-.68*ease(t,.90,1.76);
+      const blink = ease(t,.35,.5)-ease(t,.73,.93);
+      waist.rotation.set(.12+.24*dip,0,-.045*dip);
+      waist.position.y = -1.34-.12*dip;
+      EyeL.scale.y = EyeR.scale.y = .9-.82*blink;
+      LookL.position.y = LookR.position.y = -.054-.053*dip;
+      BrowL.rotation.z = .34+.15*dip;
+      BrowR.rotation.z = -BrowL.rotation.z;
     }
   }
 
@@ -542,26 +664,41 @@ window.createDash = function(player) {
   function render(now) {
     frame = 0;
     if (table || !host?.isConnected || !host.clientWidth || document.hidden || frozen) return;
+    if (result && !result.ready) return;
     if (now-last >= 1000/32 || !last) {
-      const size = Math.min(512,Math.ceil(host.clientWidth*Math.min(2.5, Math.max(1.5,devicePixelRatio))));
-      if (canvas.width !== size) renderer.setSize(size,size,false);
+      // 로비에서는 한 카메라를 좌우로 넓혀 말풍선 양 끝에 한 명씩 놓는다.
+      const paired = inTour();
+      const height = paired ? host.clientHeight : host.clientWidth;
+      if (!height) return;
+      const size = Math.min(512,Math.ceil(height*Math.min(2.5, Math.max(1.5,devicePixelRatio))));
+      const width = Math.round(size * host.clientWidth / height);
+      if (canvas.width !== width || canvas.height !== size) {
+        renderer.setSize(width,size,false);
+        camera.right = (camera.top - camera.bottom) * width / (2*size);
+        camera.left = -camera.right;
+        camera.updateProjectionMatrix();
+      }
+      const side = camera.right - (camera.top - camera.bottom)/2;
+      root.position.x = -side;
+      if (dot) dot.scene.position.x = side;
       if (result) {
         const t = result.complete || result.skipped || reduced.matches ? resultSeconds :
           Math.min(resultSeconds, Math.max(0,(now-result.start)/1000));
-        resultPose(t,result.won);
+        if (result.isDot) dotResultPose(t,result.won);
+        else resultPose(t,result.won);
+        if (!result.won) dropCrown(t);
         result.complete = t >= resultSeconds;
       } else if (reaction) {
         matchPose(now, reduced.matches ? 0 : Math.min((now-last)/1000,.08));
-      } else if (guidingDot) {
-        if (!dot) return;
-        guideDotPose();
       } else if (!reduced.matches || !last) {
         const dt = reduced.matches ? 0 : Math.min((now-last)/1000,.08);
-        const greeting = (onLogin || host.id === 'tour-dash') ? (reduced.matches ? .8 : clamp((helloUntil-time)*3)) : 0;
+        const greeting = (onLogin || paired) ? (reduced.matches ? .8 : clamp((helloUntil-time)*3)) : 0;
         pose(dt, null, greeting);
       }
+      if (paired && dot) guideDotPose();
       entrance(now);
       renderer.render(world,camera);
+      if (paired && dot) host.classList.add('dot-ready');
       if (result) {
         canvas.hidden = false;
         host.dataset.dashReady = 'true';
@@ -633,7 +770,7 @@ window.createDash = function(player) {
     }
     actors = new THREE.Group();
     pivot = new THREE.Vector3();
-    actors.add(root);
+    addActor(root);
     world.add(actors);
     camera = new THREE.OrthographicCamera(-2.73,2.73,2.26,-3.20,.1,30);
     camera.position.set(0,0,9);
@@ -648,9 +785,8 @@ window.createDash = function(player) {
     sun(0xb6d6ff,.64,3,2,2);
     renderer = new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
     renderer.outputEncoding = THREE.sRGBEncoding;
-    if (guidingDot) selectGuide(true, true);
     if (table) enter();
-    else start();
+    else selectGuide(guidingDot, true);
   }
 
   function enter() {
@@ -659,14 +795,13 @@ window.createDash = function(player) {
     root.position.set(-4.5,2.64*.79,-3.06);
     distance = 0;
     table.setGuide({root:actors,animate:advance});
-    prepareDot();
+    selectGuide(guidingDot, true);
     if (hitArea) hitArea.hidden = frozen || reduced.matches;
     host.classList.add('on-table');
   }
   function leave() {
     if (!table) return;
     lastStage = null;
-    if (guidingDot) selectGuide(false);
     table.setGuide(null);
     if (hitArea) hitArea.hidden = true;
     hitArea = null;
@@ -674,6 +809,13 @@ window.createDash = function(player) {
     correctAt = -Infinity;
     confetti.forEach(star => { star.visible=false; });
     table = null;
+    if (dot) {
+      dot.waist.rotation.set(0,0,0);
+      dot.scene.position.set(0,-.22,0);
+      dot.scene.rotation.set(0,0,0);
+      dot.scene.scale.setScalar(1);
+    }
+    selectGuide(false, true);
     host.classList.remove('on-table');
     if (root) {
       root.scale.setScalar(1);
@@ -684,6 +826,7 @@ window.createDash = function(player) {
 
   document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
   reduced.addEventListener?.('change',start);
+  new ResizeObserver(() => { if (inTour() || (result && !result.complete)) start(); }).observe(canvas);
   // 어절을 미리 배치해 줄바꿈과 말풍선 크기를 유지한다. 시점은 각 음원의 발화 시작(ms)이다.
   let caption;
   function finishCaption() {
@@ -762,27 +905,26 @@ window.createDash = function(player) {
     },
     wave() {
       if (guidingDot && !frozen && !reduced.matches) dotStart = performance.now();
-      if ((table || onLogin || host?.id === 'tour-dash') && !frozen && !reduced.matches) helloUntil = time + (onLogin ? 1.7 : 1.16);
+      else if ((table || onLogin || inTour()) && !frozen && !reduced.matches) helloUntil = time + (onLogin ? 1.7 : 1.16);
     },
     aim(pos) { target = pos; },
     show(target, number = 0, nextTable = null, button = null) {
       resetReaction();
-      if (guidingDot && (host !== target || host?.id !== 'tour-dash')) selectGuide(false);
       result?.dispose();
       surpriseAt = -Infinity;
       correctAt = -Infinity;
       step = number;
       if (!target) return;
-      if (target.id === 'tour-dash' && number === 0) lastStage = null;
       if (table !== nextTable) leave();
       if (host !== target) {
-        host?.classList.remove('dash-ready');
+        host?.classList.remove('dash-ready','dot-ready');
         onLogin = target.id === 'auth-dash';
         helloUntil = onLogin ? time + 1.9 : 0;
         last = 0;
         host = target;
         host.appendChild(canvas);
-      }
+        selectGuide(false, true);
+      } else if (guidingDot && !table && !inTour()) selectGuide(false);
       frozen = false;
       if (button && root) button.hidden = reduced.matches;
       if (nextTable && !table) {
@@ -802,8 +944,34 @@ window.createDash = function(player) {
     }
   };
 
-  // 새 WebGL 컨텍스트 없이 로그인·안내에 쓰던 대시를 잠시 결과 화면으로 옮긴다.
-  window.mountResultDash = (container, outcome, {reducedMotion = false} = {}) => {
+  // 모델이 준비되기 전에 건너뛰거나 다음 판으로 넘어갈 수 있다.
+  async function prepareResult(playback, character) {
+    if (!renderer) await loading;
+    if (!renderer || result !== playback) return;
+    if (character === 'dot' && !dot) await prepareDot();
+    if (result !== playback || (character === 'dot' && !dot)) return;
+    const isDot = character === 'dot';
+    playback.isDot = isDot;
+    root.visible = !isDot;
+    if (dot) {
+      dot.scene.visible = isDot;
+      dot.scene.position.y = 0;
+    }
+    crown ||= makeCrown();
+    const head = isDot ? dot.face.Beret : parts.Body;
+    head.add(crown);
+    crown.scale.set(1,1,.78);
+    crown.rotation.set(0,0,0);
+    crown.position.set(isDot ? -.13 : 0,isDot ? .51 : 1.36,0);
+    // 신발 높이는 고정하고, 패배 때는 왕관이 내려앉을 자리를 남긴다.
+    const scale = isDot ? .82 : .89;
+    actors.scale.setScalar(scale);
+    actors.position.set(playback.won ? 0 : isDot ? .17 : -.17, -2.63*(1-scale), 0);
+    playback.ready = true;
+    last = 0;
+    start();
+  }
+  window.mountResultDash = (container, outcome, {reducedMotion = false, character = 'dash'} = {}) => {
     dash.show(container);
     canvas.hidden = true;
     const playback = {
@@ -824,7 +992,23 @@ window.createDash = function(player) {
         host.classList.remove('dash-ready');
         delete host.dataset.dashReady;
         host = null;
+        if (crown?.parent) crown.parent.remove(crown);
+        if (actors) {
+          actors.scale.setScalar(1);
+          actors.position.set(0,0,0);
+        }
+        if (playback.isDot) {
+          dot.scene.visible = false;
+          dot.scene.position.y = -.22;
+          dot.waist.position.y = -1.34;
+          dot.waist.rotation.set(0,0,0);
+          dot.face.BrowL.rotation.z = dot.face.BrowR.rotation.z = 0;
+          dot.pout.visible = false;
+          dot.mouth.visible = true;
+          dot.mixer.setTime(0);
+        }
         if (frown) {
+          root.visible = true;
           root.position.y = 0;
           frown.visible = false;
           parts.Finger.visible = parts.Spark.visible = parts.Mouth.visible = true;
@@ -832,6 +1016,7 @@ window.createDash = function(player) {
       }
     };
     result = playback;
+    prepareResult(playback,character);
     return playback;
   };
   return dash;

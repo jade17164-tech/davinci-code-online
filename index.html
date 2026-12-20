@@ -647,16 +647,16 @@ body.in-lobby .game-container { max-width: 440px; }
   .lb-sheet .lb-grab { display: none; }
 }
 </style>
-<link rel="stylesheet" href="guide.css?v=duo1">
+<link rel="stylesheet" href="guide.css?v=greeting2">
 <link rel="stylesheet" href="login.css?v=profile1">
 <link rel="stylesheet" href="rooms.css?v=memory2">
 <link rel="stylesheet" href="desktop.css?v=lounge1" media="(min-width:960px) and (min-height:501px)">
-<link rel="stylesheet" href="play.css?v=felt1">
+<link rel="stylesheet" href="play.css?v=last1">
 <link rel="stylesheet" href="dice-screen.css?v=1">
 <link rel="stylesheet" href="invite.css?v=1">
 <link rel="stylesheet" href="friends.css?v=1">
 <link rel="stylesheet" href="ai.css?v=memory2">
-<link rel="stylesheet" href="round-result.css?v=1">
+<link rel="stylesheet" href="round-result.css?v=crown2">
 </head>
 <body>
 <script>try { const bg = localStorage.getItem('davinci_bg'); if (bg) document.documentElement.dataset.bg = bg; } catch (e) {}</script>
@@ -818,16 +818,20 @@ body.in-lobby .game-container { max-width: 440px; }
         <div id="room-list"><div class="room-list-empty">방을 찾고 있어요…</div></div>
       </section>
       <aside id="lobby-tour" aria-label="도트와 대시의 로비 안내" hidden>
-        <div id="tour-dash" aria-hidden="true"><img src="icons/dot-guide.png" alt=""></div>
+        <div id="tour-cast" aria-hidden="true">
+          <div id="tour-dash"><img src="icons/joker-guide.png" alt="">대시</div>
+          <div id="tour-dot"><img src="icons/dot-guide.png" alt="">도트</div>
+        </div>
         <div class="tour-bubble">
           <div aria-live="polite" aria-atomic="true">
-            <strong id="tour-topic"></strong><span id="tour-step"></span>
-            <div id="tour-tools" aria-hidden="true" hidden></div>
+            <div class="tour-heading"><strong id="tour-topic"></strong><span id="tour-step"></span></div>
             <p id="tour-line"></p>
           </div>
+          <div id="tour-tools" role="group" aria-label="게임 도구 연습" hidden></div>
           <div class="tour-actions">
             <button id="tour-voice" type="button">음성 끄기</button>
             <button id="tour-skip" type="button">건너뛰기</button>
+            <button id="tour-all" type="button" hidden>전체 안내</button>
             <button id="tour-prev" type="button" hidden>이전</button>
             <button id="tour-next" type="button">다음</button>
           </div>
@@ -943,6 +947,7 @@ body.in-lobby .game-container { max-width: 440px; }
         <option value="5">무조건 5장씩 시작</option>
       </select>
     </div>
+    <dialog id="tour-create" aria-label="새 방 만들기 연습"></dialog>
   </div>
 
   <!-- 2. 대기실 화면 -->
@@ -1066,6 +1071,10 @@ body.in-lobby .game-container { max-width: 440px; }
 
         <div id="turn-steps" class="hidden"></div>
         <div id="turn-edge"></div>
+        <div id="final-hand-title" hidden>
+          <strong>최종 패</strong>
+          <span>이름을 누르면 패를 크게 볼 수 있어요</span>
+        </div>
         <span id="seat-caption" hidden aria-live="polite"></span>
         <button type="button" id="table-view" hidden>전체 보기</button>
 
@@ -1113,7 +1122,7 @@ body.in-lobby .game-container { max-width: 440px; }
   </div>
 </div>
 
-<dialog id="round-result" aria-labelledby="rr-title" aria-describedby="rr-caption">
+<dialog id="round-result" aria-labelledby="rr-title" aria-describedby="rr-caption rr-line">
   <button type="button" id="rr-skip" hidden>건너뛰기 <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path fill="currentColor" d="M2 2v10l8-5zm9 0h1.5v10H11z"/></svg></button>
   <div class="rr-layout">
     <div id="rr-hero">
@@ -1126,6 +1135,7 @@ body.in-lobby .game-container { max-width: 440px; }
       </div>
       <h2 id="rr-title" tabindex="-1"></h2>
       <p id="rr-caption"></p>
+      <p id="rr-line" hidden></p>
     </div>
     <div class="rr-panel">
       <section id="rr-summary">
@@ -1136,10 +1146,6 @@ body.in-lobby .game-container { max-width: 440px; }
           <div><dt>성공률</dt><dd id="rr-rate"></dd></div>
           <div><dt>최대 연속</dt><dd id="rr-best"></dd></div>
         </dl>
-      </section>
-      <section id="rr-hands" hidden>
-        <h3 tabindex="-1">최종 패</h3>
-        <div id="rr-players" tabindex="0" role="region" aria-label="참가자별 최종 패"></div>
       </section>
       <div id="rr-notice" role="status"></div>
       <div class="rr-controls">
@@ -1169,6 +1175,7 @@ body.in-lobby .game-container { max-width: 440px; }
         <h2 id="guide-title" tabindex="-1"></h2>
         <p id="guide-line"></p>
       </div>
+      <img class="guide-partner" src="icons/dot-guide.png" alt="흰 조커 타일 도트" width="48" height="48">
     </div>
     <div id="guide-scene"></div>
     <div id="guide-progress" hidden></div>
@@ -1176,7 +1183,7 @@ body.in-lobby .game-container { max-width: 440px; }
   </div>
 </dialog>
 
-<section id="guide-stage" aria-label="대시와 함께하는 튜토리얼" hidden>
+<section id="guide-stage" aria-label="대시와 도트의 튜토리얼" hidden>
   <div id="guide-board" hidden>
     <canvas id="guide-gl"></canvas>
     <div id="guide-labels"></div>
@@ -1307,10 +1314,10 @@ body.in-lobby .game-container { max-width: 440px; }
 </dialog>
 <script src="vendor/three.r128.min.js"></script>
 <script src="vendor/GLTFLoader.js"></script>
-<script src="dash.js?v=duo1"></script>
+<script src="dash.js?v=crown2"></script>
 <script src="match-commentary.js?v=felt3"></script>
-<script src="guide.js?v=duo2"></script>
-<script src="board3d.js?v=felt1"></script>
+<script src="guide.js?v=greeting2"></script>
+<script src="board3d.js?v=last1"></script>
 <script type="module">
 import { createRoomInvite, newInviteId, seatInvitee } from './invite.js?v=3';
 import { seatId, seatPatch, leavePatch, claimSeat, resolveVotes } from './room-access.js';
@@ -1319,7 +1326,7 @@ import {createDiceScreen} from './dice-screen.js?v=2';
 import {createNotebook,noteRef} from './notebook.js?v=1';
 import {diceSound} from './dice-scene.js';
 import { newDuel, playMove, botAction, botView, levels } from './ai.js?v=memory2';
-import { createRoundResult, playRoundChord } from './round-result.js?v=2';
+import { createRoundResult, playRoundChord } from './round-result.js?v=duo1';
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getDatabase, ref, set, onValue, update, get, push, onDisconnect, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import { createPresence, offlineSince, roomAfterExit, GRACE_MS } from './presence.js?v=4';
@@ -2755,6 +2762,7 @@ function renderCreateOptions() {
   document.getElementById('tile-summary').textContent = gameMode === 'expanded' && fiveOnly
     ? '타일이 26장이라 5명만 가능해요' : '한 명당 ' + count + '장';
 }
+renderCreateOptions();
 createSheet.querySelectorAll('.lb-chips').forEach(group => {
   const sel = document.getElementById(group.dataset.for);
   sel.addEventListener('change', renderCreateOptions);
@@ -3059,9 +3067,12 @@ function listenToRoom(resuming = false) {
       fxPrev = null;
       document.getElementById('guess-modal').classList.add('hidden');
       resetLogTracking();
-      document.getElementById('btn-return-lobby').style.display = 'none';
-      document.getElementById('waiting-screen').classList.remove('hidden');
-      document.getElementById('game-screen').classList.add('hidden');
+      // 방장이 먼저 돌아가도 이 기기에서 보고 있는 마지막 원탁은 유지한다.
+      if (!gameScreenEl.classList.contains('final-hands')) {
+        document.getElementById('btn-return-lobby').style.display = 'none';
+        waitingScreenEl.classList.remove('hidden');
+        gameScreenEl.classList.add('hidden');
+      }
       updateWaitingRoomUI(data);
     } else if (data.gameState === "playing") {
       if (document.getElementById('game-screen').classList.contains('hidden')) window.gameGuide?.close();
@@ -3794,7 +3805,7 @@ function updateGameUI(data) {
   if (data.isGameOver) {
     document.getElementById('log-modal').classList.add('hidden');
     if (!guessModal.classList.contains('hidden')) closeGuess();
-    document.getElementById('btn-return-lobby').textContent = '결과 다시 보기';
+    document.getElementById('btn-return-lobby').textContent = '결과로 돌아가기';
     const mode = duel ? playerIds.length+'인 '+levels[duel.level]+' AI' : ROOM_MODES[data.gameMode] || '개인전';
     roundResult.show(data,myPlayerId,getRoundResult(data),mode,!!duel);
   }
@@ -3890,7 +3901,7 @@ function renderBoard3D(data, ctx) {
     // 내 패는 내가 직접 배치한 순서가 곧 화면 순서다. 상대 패만 표시용으로 정렬한다.
     const hand = (mine ? (p.hand || []) : sortHandForDisplay(p.hand)).map((t, i) => ({
       id: t.id,   // 고유 id로 이어 써야 끼워 넣을 때 옆 타일이 더미에서 다시 날아오지 않고 옆으로 밀린다
-      color: t.color, num: t.num, revealed: !!t.revealed,
+      color: t.color, num: t.num, revealed: !!(data.isGameOver || t.revealed),
     }));
     return {
       name: mine ? '나' : (p.name || '?'),
@@ -3990,8 +4001,35 @@ const diceScreen = createDiceScreen({
     else if (data===lastRoomSnapshotData) updateGameUI(data);
   }
 });
+// 결과창과 마지막 원탁을 오갈 때 판을 다시 만들거나 서버에 쓰지 않는다.
+const handReviewBack = document.getElementById('btn-return-lobby');
+function viewFinalHands(show) {
+  gameScreenEl.classList.toggle('final-hands', show);
+  document.getElementById('final-hand-title').hidden = !show;
+  const waiting = !duel && lastRoomSnapshotData?.gameState === 'waiting';
+  if (waiting) {
+    gameScreenEl.classList.toggle('hidden', !show);
+    waitingScreenEl.classList.toggle('hidden', show);
+  }
+  if (show) {
+    closePlayPanel();
+    clearTableFx();
+    handReviewBack.style.display = 'block';
+    handReviewBack.focus({preventScroll:true});
+  } else if (waiting) handReviewBack.style.display = 'none';
+  if (board3dReady) Board3D.resetCam();
+}
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !gameScreenEl.classList.contains('final-hands') ||
+      document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  if (!tableView.hidden) Board3D.resetCam();
+  else roundResult.reopen();
+});
 const roundResult = createRoundResult({
   sound:Sfx.result,
+  audible:()=>Sfx.enabled,
+  viewHands:viewFinalHands,
   act(replay,id) {
     if (!duel) return forceReturnToWaitingRoom(replay,id);
     if (replay) startDuel(newDuel(duel.level,dealWithDice,legalSlotsFor,Object.keys(duel.players).length,logMode));

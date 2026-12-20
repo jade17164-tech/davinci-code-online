@@ -477,8 +477,12 @@ function createBoard3D(prefix = '') {
         const count = hiddenCount(p);
         el.innerHTML = (renderFace?.(p.nickname || p.name) || '') + '<b>' + esc(p.name) + '</b>';
         const face = el.querySelector('.room-face');
-        if (face) face.dataset.count = count;
-        el.setAttribute('aria-label', p.name + ' 패 확대 · 미공개 ' + count + '장' + (turn?' · 현재 차례':''));
+        if (face && !S.over) face.dataset.count = count;
+        el.classList.toggle('winner', S.over && p.result === '승리');
+        const tiles = S.over ? p.hand.map(t => (t.color === 'black' ? '검은 ' : '흰 ') +
+          (t.num === -1 || t.num === '-' ? '조커' : t.num)).join(', ') : '';
+        const detail = S.over ? p.result + ' · ' + tiles : '미공개 ' + count + '장' + (turn?' · 현재 차례':'');
+        el.setAttribute('aria-label', p.name + ' 패 확대 · ' + detail);
         el.setAttribute('aria-pressed', String(focus === pi));
         return;
       }
@@ -681,7 +685,7 @@ function createBoard3D(prefix = '') {
       bindInput(); resize();
     },
     update(state) {
-      if (focus != null && (state.over || state.n !== S.n || state.turn !== S.turn ||
+      if (focus != null && (state.over !== S.over || state.n !== S.n || state.turn !== S.turn ||
           state.players[0]?.pending?.id !== S.players[0]?.pending?.id)) focusSeat(null);
       S = state; resize(false); sync3D();
     },

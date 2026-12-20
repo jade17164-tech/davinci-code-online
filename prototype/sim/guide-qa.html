@@ -118,9 +118,12 @@ button.onclick = async () => {
     await step(3,'[data-slot="2"]');
     await hear('sorted.mp3');
     check(audio.src.includes('/dot/') && find('#guide-title').textContent.startsWith('도트') &&
-      find('.guide-mascot img').src.endsWith('dot-guide.png'),'도트가 조커 위치를 질문하며 등장');
+      find('.guide-mascot').dataset.speaker==='도트' && find('.guide-partner').offsetWidth > 0 &&
+      find('.guide-mascot').getBoundingClientRect().right < find('.guide-partner').getBoundingClientRect().left,
+      '평면 안내에서도 대시 오른편의 도트가 조커 위치를 질문');
     await step(4,'[data-slot="0"]');
-    check(voiceFile()==='jokerLeft.mp3' && find('.guide-mascot img').src.endsWith('joker-guide.png'),
+    check(voiceFile()==='jokerLeft.mp3' && find('.guide-mascot').dataset.speaker==='대시' &&
+      find('.guide-partner').offsetWidth > 0,
       '조커를 왼쪽에 놓으면 대시로 돌아와 위치에 맞는 음성');
     await step(5,'#guide-flat [data-color="white"]');
     await step(6,'[data-slot="3"]');
@@ -216,11 +219,71 @@ button.onclick = async () => {
     check(find('#guide-stage').classList.contains('complete') && otherRevealed() === 5,'상대의 모든 타일이 공개되면 승리');
     check(find('#guide-actions button').textContent==='다시 하기','처음부터 다시 보기 선택지');
     find('#guide-actions .primary').click();
+    await hear('try-secret.mp3');
+    const tile = find('#lobby-secret');
+    check(tile.textContent==='?' && tile.classList.contains('tour-focus'),'물음표로 체험 시작');
+    tile.click();
+    await hear('try-room.mp3');
+    check(tile.textContent==='5' && !find('#lobby-tour').hidden && find('#btn-open-create').classList.contains('tour-focus'),
+      '숨은 5가 나타나고 대시의 다음 질문으로 연결');
+    find('.lb-hero').click();
+    tile.click();
+    find('#btn-open-join').click();
+    check(!find('#lobby-tour').hidden && voiceFile()==='try-room.mp3' && !find('.lb-sheet.open'),
+      '바탕, 다시 누른 타일, 잘못 선택한 버튼은 연습을 끊지 않음');
+    const sheet = find('#create-sheet'), panel = find('#lobby-tour');
+    const home = panel.parentElement;
+    const settings = () => JSON.stringify([...sheet.querySelectorAll('input,select')].map(el=>[el.value,el.checked]));
+    const original = settings();
+    const team = find('.create-mode [data-value=team]');
+    const assertSheet = selector => {
+      const target = sheet.querySelector(selector+'.tour-focus');
+      check(find('#tour-create').open && sheet.classList.contains('open') && target && sheet===find('#create-sheet'),
+        '새 방 만들기에서 강조 '+selector);
+      const focus = target.getBoundingClientRect(), bounds = sheet.getBoundingClientRect(), card = panel.getBoundingClientRect();
+      check(bounds.top >= -1 && card.bottom <= frame.contentWindow.innerHeight + 1 &&
+        card.right <= frame.contentWindow.innerWidth + 1, '방 만들기 안내 버튼이 화면 안에 보임 '+selector);
+      check(focus.top >= bounds.top && focus.bottom <= bounds.bottom && (bounds.bottom <= card.top || bounds.right <= card.left),
+        '설명과 설정이 겹치지 않고 강조가 보임 '+selector);
+    };
+    find('#btn-open-create').click();
+    await hear('try-team.mp3');
+    assertSheet('.create-mode');
+    for(const selector of ['#btn-dice','#btn-create-room','#create-spectate','.create-log [value=memory]','.create-tiles [data-value="5"]']) find(selector).click();
+    find('.create-mode [data-value=classic]').click();
+    await hear('try-hint.mp3');
+    check(team.classList.contains('tour-focus'),'개인전을 고르면 도트가 팀전을 강조');
+    find('.create-mode [data-value=expanded]').click();
+    check(voiceFile()==='try-hint.mp3' && settings()===original && !window.__server.tree.rooms,
+      '확장 개인전도 힌트만 재생하고 코드·설정·방을 바꾸지 않음');
+    find('#tour-prev').click();
+    check(!find('.lb-sheet.open') && panel.parentElement===home && frame.contentDocument.activeElement===find('#btn-open-create'),
+      '이전으로 창을 닫고 로비로 안내와 초점 복원');
+    find('#btn-open-create').click();
+    team.click();
+    await hear('try-code.mp3');
+    check(!find('dialog[open]') && !find('.lb-sheet.open') && !sheet.querySelector('[inert]') &&
+      settings()===original && find('#btn-open-join').classList.contains('tour-focus'),
+      '팀전 정답 뒤 설정 변경 없이 코드 입력 안내로 이동');
+    find('#btn-open-join').click();
+    await hear('try-tools.mp3');
+    for(const [i,key] of ['log','notes','chat'].entries()){
+      const tool = find('#tour-tools').children[i];
+      tool.click();
+      await hear('try-'+key+'.mp3');
+      check(tool.getAttribute('aria-pressed')==='true' && !find('.lb-sheet.open') && !find('dialog[open]'),
+        '실제 방을 열지 않고 도구 선택에 답변 '+key);
+    }
+    find('#tour-next').click();
+    await hear('try-end.mp3');
+    find('#tour-all').click();
     await hear('hello.mp3');
+    tile.click();
+    check(!find('#lobby-tour').hidden && !audio.paused && voiceFile()==='hello.mp3','전체 안내 중에도 타일 터치로 대화가 중단되지 않음');
     check(audio.src.includes('/dot/') && find('#tour-line').textContent.startsWith('안녕! 도트예요.') &&
       !find('#tour-step').textContent && !find('.tour-focus'),'버튼을 강조하기 전에 도트가 인사');
     await hear('lobby1.mp3');
-    check(find('#tour-step').textContent === '1 / 17' && find('#tour-dash').dataset.speaker==='대시',
+    check(find('#tour-step').textContent === '1 / 17' && find('#tour-cast').dataset.speaker==='대시',
       '인사 후 별도 클릭 없이 대시가 답변');
     const tourText = () => [...find('#tour-line').children].filter(w => w.style.opacity === '1').map(w=>w.textContent).join('');
     if (!frame.contentWindow.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -229,8 +292,9 @@ button.onclick = async () => {
       await until(()=>tourText().includes('2~4명'),'인원 설명 자막 누락');
       check(audio.currentTime>1.8 && !tourText().includes('확장'),'녹음의 실제 재생 시간에 따라 다음 어절 표시');
     }
-    check(!find('#lobby-tour').hidden && find('#btn-open-create').classList.contains('tour-focus') &&
-      find('#guide-stage').hidden && !find('.game-container').inert,'완료하면 로비의 방 만들기를 직접 안내');
+    assertSheet('.create-mode');
+    team.click();
+    check(settings()===original && voiceFile()==='lobby1.mp3','전체 설명 중 모드를 눌러도 설정과 음성 유지');
     for(const [topic,key] of [
       ['2:2 팀전','teams'],['시작 타일','lobby3'],['기록과 메모','memory'],['친구와 함께','join'],
       ['방 초대','tour-invite'],
@@ -248,8 +312,19 @@ button.onclick = async () => {
     ]){
       find('#tour-next').click();
       await hear(key+'.mp3');
+      const group = {teams:'.create-mode [data-value=team]',lobby3:'.create-tiles',memory:'.create-log'}[key];
+      if (group) assertSheet(group);
+      if (key==='join') check(!find('dialog[open]') && !find('.lb-sheet.open') && settings()===original,
+        '방 만들기 설명 직후에 로비로 복귀');
+      if (key==='secret') {
+        check(tile.textContent==='?','전체 안내에서 숨은 숫자 설명 전에 물음표 복원');
+        const playing = audio.currentTime;
+        tile.click();
+        check(tile.textContent==='5' && !audio.paused && audio.currentTime>=playing && voiceFile()==='secret.mp3',
+          '숨은 숫자 설명 중 타일을 눌러도 같은 음성 재생 유지');
+      }
       const dot = !['lobby3','tour-invite','duo-help'].includes(key);
-      check(audio.src.includes('/dot/')===dot && find('#tour-dash').dataset.speaker===(dot?'도트':'대시'),topic+' 화자');
+      check(audio.src.includes('/dot/')===dot && find('#tour-cast').dataset.speaker===(dot?'도트':'대시'),topic+' 화자');
       check(find('#tour-topic').textContent===topic && frame.contentDocument.querySelectorAll('.tour-focus').length===1,topic+' 자막과 음성');
     }
     find('#tour-prev').click();
@@ -259,16 +334,61 @@ button.onclick = async () => {
     await until(()=>find('#lobby-tour').hidden,'로비 안내 종료 실패');
     check(!find('.tour-focus') && audio.paused,'안내가 끝나면 강조와 음성 해제');
     find('#open-rules-lobby').click();
+    // 직접 열 때 첫 음원이 늦게 준비돼도 재생 요청을 취소하지 않아야 한다.
+    const play = audio.play, pause = audio.pause;
+    let waiting = false, cancelled = false;
+    audio.play = async () => {
+      waiting = true;
+      await new Promise(r => setTimeout(r,1100));
+      waiting = false;
+      return play.call(audio);
+    };
+    audio.pause = () => {
+      if (waiting) cancelled = true;
+      pause.call(audio);
+    };
     find('#guide-actions button:nth-child(2)').click();
+    await hear('try-secret.mp3');
+    audio.play = play;
+    audio.pause = pause;
+    check(!cancelled,'첫 음원 준비 중 자동 일시정지 방지');
+    find('#tour-next').click();
+    check(tile.textContent==='5' && voiceFile()==='try-room.mp3','다음 버튼으로도 숨은 숫자를 공개');
+    find('#tour-prev').click();
+    check(tile.textContent==='?' && voiceFile()==='try-secret.mp3','이전으로 돌아오면 체험 재시작');
+    find('#tour-all').click();
+    await hear('hello.mp3');
+    const left = find('#tour-dash'), right = find('#tour-dot');
+    check(left.getBoundingClientRect().right < right.getBoundingClientRect().left &&
+      find('#tour-cast').dataset.speaker==='도트','로비 안내 바로 열기에서 두 탐정과 도트 인사');
     check(find('#tour-topic').textContent === '조커 탐정 도트','로비 안내를 다시 볼 때도 인사');
     find('#tour-voice').click();
     check(audio.muted && audio.paused && find('#tour-line').textContent.endsWith('방은 어디서 만들죠?'),'음소거 시 인사 전문 표시');
     find('#tour-next').click();
+    check(left===find('#tour-dash') && right===find('#tour-dot') &&
+      find('#tour-cast').dataset.speaker==='대시','대시가 답할 때도 두 탐정 자리 유지');
     check(find('#tour-step').textContent === '1 / 17','인사 중 다음을 누르면 첫 설명으로 이동');
     find('#tour-next').click();
     check(audio.muted && audio.paused,'로비 설명 음소거 유지');
     check(!find('#tour-line span') && find('#tour-line').textContent.endsWith('이겨요!'),'음소거 시 자막 전체 즉시 표시');
+    audio.play = () => Promise.reject(new DOMException('재생 차단', 'NotAllowedError'));
     find('#tour-voice').click();
+    await until(()=>find('#tour-voice').textContent==='다시 듣기','로비 재생 실패 안내 누락');
+    check(find('#tour-line').textContent.endsWith('이겨요!'),'음성 재생 차단 시 전체 자막 표시');
+    audio.play = play;
+    find('#tour-voice').click();
+    await hear('teams.mp3');
+    check(find('#tour-voice').textContent==='음성 끄기','같은 설명에서 다시 듣기로 재생 복구');
+    find('#close-create').click();
+    check(!find('dialog[open]') && panel.hidden && settings()===original && frame.contentDocument.activeElement===find('#btn-open-create'),
+      '닫기로 안내를 끝내고 원래 버튼에 초점 복원');
+    find('#btn-open-create').click();
+    team.click();
+    check(find('#create-sheet.open') && find('#game-mode-select').value==='team' && /^\d{4}$/.test(find('#create-room-input').value),
+      '안내 종료 후 실제 방 코드를 뽑고 모드 변경 가능');
+    find('#close-create').click();
+    find('#open-rules-lobby').click();
+    find('#guide-actions button:nth-child(2)').click();
     find('#practice-lobby').click();
     check(find('#lobby-tour').hidden && find('#guide-step').textContent.includes('1 / 11'),'튜토리얼을 다시 시작하면 로비 안내 중지');
     find('#close-rules-btn').click();
@@ -330,8 +450,10 @@ button.onclick = async () => {
     await until(()=>first(room().spectators)?.name === name && window.__server.quiet(),'게스트 관전 전환 실패');
     find('#btn-toggle-spectator').click();
     await until(()=>first(room().players)?.name === name && window.__server.quiet(),'게스트 선수 복귀 실패');
-    check(!JSON.stringify(room()).includes('temporaryGuest') &&
-      Object.keys(window.__server.tree.users).join() === 'guideQA','관전과 선수 전환 후 임시 계정 정보 미기록');
+    // 인증 UID는 자리 키로 필요하다. 회원 프로필과 전적은 만들지 않는다.
+    check(room().players.p_temporaryGuest?.name === name && !room().spectators?.p_temporaryGuest &&
+      !JSON.stringify(room()).includes('"accountId":"temporaryGuest"') &&
+      Object.keys(window.__server.tree.users).join() === 'guideQA','관전과 선수 전환 후 게스트 자리 유지, 회원 정보 미기록');
     check(!errors.length,'스크립트 오류 없음 ' + errors.join(', '));
     result.dataset.state='pass';
   } catch(e) {

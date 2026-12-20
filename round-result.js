@@ -51,67 +51,94 @@ function burst(container) {
   }
 }
 
-function drawHands(container,data,me) {
-  container.replaceChildren();
-  const ids = Object.keys(data.players);
-  ids.sort((a,b) => Number(b===me)-Number(a===me));
-  for (const id of ids) {
-    const p = data.players[id];
-    const row = document.createElement('div'), name = document.createElement('strong');
-    const team = data.gameMode==='team' ? '팀 '+p.team+' · ' : '';
-    name.textContent = team+(p.name || '참가자')+(id===me && p.name!=='나'?' (나)':'');
-    const won = data.winningIds?.includes(id) && !p.left;
-    const tag = document.createElement('span');
-    tag.textContent = p.left ? '나감' : won ? '승리' : '패배';
-    if (won) tag.className = 'rr-winner';
-    name.append(tag);
-    row.append(name);
-    for (const tile of p.hand || []) {
-      const el = document.createElement('i');
-      el.className = tile.color==='black' ? 'rr-black' : 'rr-white';
-      el.textContent = tile.num===-1 ? '–' : tile.num;
-      el.setAttribute('aria-label',(tile.color==='black'?'검은 ':'흰 ')+(tile.num===-1?'조커':tile.num));
-      row.append(el);
-    }
-    container.append(row);
-  }
+const lines = {
+  dash: {name:'대시', win:'와, 이겼어요! 멋진 추리였어요!', loss:'아깝다! 다음 판엔 해낼 수 있어요.'},
+  dot: {name:'도트', win:'해냈어요! 추리가 딱 맞았네요!', loss:'아쉬워요. 우리, 한 판 더 해 볼까요?'}
+};
+
+function preference(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
 }
 
-export function createRoundResult({sound, act}) {
+export function createRoundResult({sound, act, viewHands, audible}) {
   const el = id => document.getElementById('rr-'+id);
   const dialog = document.getElementById('round-result');
   const skip = el('skip'), again = el('again'), back = el('return'), inspect = el('inspect');
-  let current, dash, timeout, stopSound, busy = false;
-  function settle() {
-    clearTimeout(timeout);
+  let current, last, dash, timeout, stopSound, voice, voiceTimer, busy = false;
+  function updateSkip() {
     const focused = document.activeElement === skip;
-    skip.hidden = true;
+    skip.hidden = !timeout && !voice;
+    if (skip.hidden && focused) el('title').focus({preventScroll:true});
+  }
+  function finishMotion() {
+    clearTimeout(timeout);
+    timeout = null;
     dialog.classList.remove('rr-playing');
     el('sparks').replaceChildren();
     dash?.skip();
     stopSound?.();
     stopSound = null;
-    if (focused) el('title').focus({preventScroll:true});
+    updateSkip();
+  }
+  function stopVoice() {
+    clearTimeout(voiceTimer);
+    if (!voice) return;
+    voice.onended = voice.onerror = null;
+    voice.pause();
+    voice = null;
+    updateSkip();
+  }
+  function settle() {
+    finishMotion();
+    stopVoice();
+  }
+  function speak(character,outcome) {
+    if (typeof Audio === 'undefined' || preference('davinci_dash_mute')==='yes') return;
+    const clip = voice = new Audio('audio/dash/result/'+character+'-'+outcome+'.mp3');
+    clip.volume = .85;
+    clip.onended = clip.onerror = stopVoice;
+    // 종소리가 끝나면 말한다. 동작이 먼저 끝나도 대사는 끝까지 들려준다.
+    voiceTimer = setTimeout(() => {
+      if (clip !== voice) return;
+      if (document.hidden || !dialog.open || !canHear() || preference('davinci_dash_mute')==='yes') return stopVoice();
+      // 로딩이 지연되면 자막만 남겨 이미 지난 장면의 목소리가 나오지 않게 한다.
+      voiceTimer = setTimeout(stopVoice,1800);
+      clip.play().then(() => {
+        if (clip===voice) clearTimeout(voiceTimer);
+      }, () => {
+        if (clip===voice) stopVoice();
+      });
+    },stopSound ? (outcome==='win' ? 1460 : 1140) : 0);
+  }
+  function canHear() {
+    return audible?.() !== false && preference('davinci_sfx') !== 'off';
   }
   function clear() {
     if (!current) return;
     settle();
     dash?.dispose();
+    if (current.review) viewHands(false);
     dash = current = null;
     busy = false;
-    again.disabled = back.disabled = false;
+    inspect.disabled = again.disabled = back.disabled = false;
     dialog.close();
-    el('players').replaceChildren();
   }
-  function hands(show) {
+  function hands() {
+    if (!current || busy || current.review) return;
     settle();
-    dialog.classList.toggle('rr-review',show);
-    el('hands').hidden = !show;
-    el('summary').hidden = show;
-    inspect.textContent = show ? '결과로 돌아가기' : '최종 패 보기';
-    dialog.scrollTop = el('players').scrollTop = 0;
-    if (show) el('hands').querySelector('h3').focus({preventScroll:true});
-    else el('title').focus({preventScroll:true});
+    current.review = true;
+    dialog.close();
+    viewHands(true);
+  }
+  function reopen() {
+    if (!current || dialog.open) return;
+    if (current.review) {
+      current.review = false;
+      viewHands(false);
+    }
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    el('title').focus({preventScroll:true});
   }
   function sync(data,me) {
     if (!current || current.ai) return;
@@ -132,17 +159,35 @@ export function createRoundResult({sound, act}) {
     const observer = outcome==='spectator', win = outcome==='win';
     current = {id:result.roundId,ai,observer};
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let seen = false;
+    let seen = last?.id === current.id;
+    let character = seen ? last.character : null;
     try {
-      const key = 'davinci_result_seen';
-      seen = sessionStorage.getItem(key)===current.id;
-      sessionStorage.setItem(key,current.id);
-    } catch { /* 저장소가 막혀도 현재 화면의 중복 재생은 막는다. */ }
-    const animate = !observer && !reducedMotion && !seen && !document.hidden;
+      if (!seen && sessionStorage.getItem('davinci_result_seen')===current.id) {
+        seen = true;
+        character = sessionStorage.getItem('davinci_result_character');
+      }
+    } catch { /* 저장소를 쓸 수 없을 때는 마지막 판만 기억한다. */ }
+    if (!observer && character!=='dash' && character!=='dot') {
+      character = Math.random() < .5 ? 'dash' : 'dot';
+    }
+    last = {id:current.id,character};
+    try {
+      sessionStorage.setItem('davinci_result_seen',current.id);
+      sessionStorage.setItem('davinci_result_character',character || '');
+    } catch {}
+    const first = !observer && !seen && !document.hidden;
+    const animate = first && !reducedMotion;
+    const talk = !observer && !['motion','off'].includes(preference('davinci_match_dash_v1'));
     dialog.dataset.outcome = outcome;
-    dialog.classList.remove('rr-review');
-    el('summary').hidden = false;
-    el('hands').hidden = true;
+    dialog.dataset.character = observer ? '' : character;
+    const line = el('line');
+    line.hidden = !talk;
+    line.replaceChildren();
+    if (talk) {
+      const name = document.createElement('strong');
+      name.textContent = lines[character].name;
+      line.append(name,' '+lines[character][outcome]);
+    }
     el('title').textContent = observer ? '관전 종료' : win ? '승리!' : '아쉬운 패배';
     const team = data.gameMode==='team';
     const winner = winnerName ? winnerName+' 승리' : '경기 종료';
@@ -153,32 +198,29 @@ export function createRoundResult({sound, act}) {
     el('wrong').textContent = wrong+'회';
     el('rate').textContent = (correct+wrong) ? rate+'%' : '—';
     el('best').textContent = best+'회';
-    drawHands(el('players'),data,me);
     el('notice').textContent = '';
     again.textContent = '한 판 더';
     again.hidden = false;
     back.textContent = ai ? '홈으로' : '대기실 복귀';
-    inspect.textContent = '최종 패 보기';
     sync(data,me);
-    skip.hidden = !animate;
     dialog.classList.toggle('rr-playing',animate);
-    dialog.showModal();
-    dialog.scrollTop = 0;
-    el('title').focus({preventScroll:true});
-    if (!observer) {
-      if (!seen && !document.hidden) stopSound = sound(outcome);
-      dash = window.mountResultDash?.(el('dash'),outcome,{reducedMotion:!animate});
+    reopen();
+    if (first && canHear()) {
+      stopSound = sound(outcome);
+      if (talk) speak(character,outcome);
     }
+    if (!observer) dash = window.mountResultDash?.(el('dash'),outcome,{reducedMotion:!animate,character});
     if (animate) {
-      timeout = setTimeout(settle,1850);
+      timeout = setTimeout(finishMotion,1850);
       if (win && Element.prototype.animate) burst(el('sparks'));
     }
+    updateSkip();
   }
   async function perform(replay) {
     if (!current || busy) return;
     settle();
     const before = current;
-    busy = again.disabled = back.disabled = true;
+    busy = inspect.disabled = again.disabled = back.disabled = true;
     try {
       const message = await act(replay,current.id);
       if (current===before) {
@@ -188,23 +230,20 @@ export function createRoundResult({sound, act}) {
     } catch {
       if (current===before) el('notice').textContent = '연결을 확인한 후 다시 눌러 주세요.';
     } finally {
-      if (current===before) busy = again.disabled = back.disabled = false;
+      if (current===before) busy = inspect.disabled = again.disabled = back.disabled = false;
     }
   }
   skip.onclick = settle;
-  inspect.onclick = () => hands(el('hands').hidden);
+  inspect.onclick = hands;
   again.onclick = () => perform(true);
   back.onclick = () => perform(false);
   dialog.addEventListener('cancel',event=>{
     event.preventDefault();
     if (!skip.hidden) settle();
-    else if (!el('hands').hidden) hands(false);
-    else dialog.close();
+    else hands();
   });
   window.addEventListener('davinci:room-exit',clear);
-  return {show, clear, sync, reopen() {
-    if (!current || dialog.open) return;
-    dialog.showModal();
-    hands(false);
-  }};
+  window.addEventListener('pagehide',settle);
+  document.addEventListener('visibilitychange',() => { if (document.hidden) settle(); });
+  return {show, clear, sync, reopen};
 }

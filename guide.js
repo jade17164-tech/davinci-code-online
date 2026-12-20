@@ -98,7 +98,7 @@
     correct: '정답! 상대의 흰 4가 공개됐어요.',
     opponent: '상대가 검은 타일을 뽑았네요. 도트, 뭘 봐야 하죠?',
     position: '바로, 끼워 넣는 자리요! 어디에 놓았는지 기억해 둬요.',
-    ask: '아하! 이번엔 상대가 우리 조커를 가리키네요. “검은 5인가요?”',
+    ask: '아하, 이번엔 상대가 우리 조커를 가리키네요. “검은 5인가요?”',
     wrong: '조커였죠! 틀린 상대는 방금 뽑은 검은 7을 공개하고 차례를 넘겨요.',
     six: '검은 6이 나왔어요!',
     same: '잘했어요! 검은 6을 흰 6 앞에 놓았어요.',
@@ -123,11 +123,13 @@
   const sceneSound = n => [3,6,11,14,15,16,17].includes(n) ? 'scene' + n : n;
   const questionKey = () => clip() === 14 ? 'hint14' : 'ask' + clip();
   const replies = {
+    scene14: ['scene14', [0,1020,1320,1780,2220,2700,3430,4330,4670,4850,5110,5620]],
+    scene3: ['scene3', [0,470,880,1120,1630,2310,2620,2910]],
     sorted: ['dot/sorted', [0,330,550,1120,1740,2050,2390,2700]],
     placed: ['dot/placed', [0,640,1210,1440,1780,2160,2480]],
-    opponent: ['opponent', [0,350,620,980,1490,1900,2090,2340]],
+    opponent: ['opponent', [0,410,710,1150,1850,2350,2530,2780]],
     position: ['dot/position', [0,680,950,1180,2010,2380,2900,3210]],
-    ask: ['ask', [0,640,960,1320,1560,1930,2960,3230]],
+    ask: ['ask', [0,860,1210,1580,1860,2300,3130,3410]],
   };
   function say(key, target = line) {
     const [file, starts] = replies[key] || [key];
@@ -138,6 +140,11 @@
     speak(file);
     if (starts && dash) dash.showCaption(target, speech[key], starts);
     else target.textContent = speech[key];
+  }
+  function narrateScene(sound) {
+    const intro = sceneSound(sound);
+    if (replies[intro]) say(intro);
+    else speak(intro);
   }
   function reached(sound, beat = 1) {
     const index = scenes.findIndex(s => s.sound === sound);
@@ -171,12 +178,11 @@
     if (tourIndex >= 0 || !stage.hidden) {
       const dot = typeof n === 'string' && n.startsWith('dot/');
       const name = dot ? '도트' : '대시';
-      const actor = tourIndex >= 0 ? id('tour-dash') : mascot;
-      actor.dataset.speaker = name;
-      const img = actor.querySelector('img');
-      img.src = dot ? 'icons/dot-guide.png' : 'icons/joker-guide.png';
-      if (actor === mascot) {
-        img.alt = dot ? '흰 조커 타일 도트' : '검은 조커 타일 대시';
+      if (tourIndex >= 0) {
+        id('tour-cast').dataset.speaker = name;
+        id('tour-topic').setAttribute('aria-label', name + ', ' + id('tour-topic').textContent);
+      } else {
+        mascot.dataset.speaker = name;
         hello.title = name + '에게 인사하기';
         hello.setAttribute('aria-label', hello.title);
       }
@@ -188,10 +194,12 @@
     labelVoice();
     if (!n || player.muted) return;
     const file = typeof n === 'number' ? String(n).padStart(2, '0') : 'guide/' + n;
-    const version = typeof n === 'string' ? '?v=duo2' : '';
+    const version = typeof n === 'string' ? '?v=greeting1' : '';
     player.src = 'audio/dash/' + file + '.mp3' + version;
     player.play().catch(error => {
-      if (playback !== request || error.name === 'AbortError') return;
+      if (playback !== request || player.muted || document.hidden) return;
+      if (tourIndex >= 0) return retryTip();
+      if (error.name === 'AbortError') return;
       dash?.finishCaption();
       voice.textContent = '음성 다시 시도';
       if (stage.hidden) lastCoachStep = null;
@@ -212,16 +220,16 @@
     return el;
   }
 
-  // 튜토리얼을 끝낸 사람에게만 보여 준다. 로비 버튼은 설명 중에도 그대로 쓸 수 있다.
+  // 완료 후에는 짧은 체험을 먼저 보여 주고, 전체 안내는 따로 선택할 수 있다.
   const lobby = id('lobby-screen');
   const tour = id('lobby-tour');
   // 실제 게임과 같은 순서와 아이콘으로 보여 주되 연습 중에는 방이나 채팅에 연결하지 않는다.
   const tools = id('guide-tools');
   const preview = id('tour-tools');
   const lessons = [
-    ['log', '기록', '초보자 모드는 기록을 누르면 지난 추리를 다시 볼 수 있어요. 그렇죠, 도트?', '상대가 검은 5를 지목했어요. 오답!', [0,400,765,1100,1510,1720,2080,2310,2440,2560,3240,3720], 4310],
+    ['log', '기록', '기록! 초보자 모드는 기록을 누르면 지난 추리를 다시 볼 수 있어요. 그렇죠, 도트?', '상대가 검은 5를 지목했어요. 오답!', [0,730,1170,1550,1920,2290,2580,2950,3150,3300,3490,4690,5150], 5710],
     ['notes', '메모', '맞아요! 제 메모는 대시도 못 봐요. 타일을 눌러 후보랑 제외할 숫자를 골라요.', '내 메모  ·  2번째 검은 타일  ·  후보 5  ·  제외 6', [0,1070,1240,1700,2080,2300,3100,3510,3860,4320,4690,5110], 5810],
-    ['chat', '채팅', '그럼 전 채팅으로 물어볼래요! 팀전엔 팀 채팅도 돼요. AI전엔 채팅이 없어요.', '상대  ·  방금 추리 아까웠다!', [0,280,395,945,1970,2370,2500,2930,3630,4470,4720], 5420],
+    ['chat', '채팅', '그럼 전 채팅으로 물어볼래요! 팀전엔 팀 채팅도 돼요. AI전엔 채팅이 없어요.', '상대  ·  방금 추리 아까웠다!', [0,300,510,1080,2220,2620,2790,3360,4160,4960,5370], 6010],
   ];
   for (const [i,[key,label]] of lessons.entries()) {
     const icon = document.querySelector('#feed [data-feed="' + key + '"] svg');
@@ -231,21 +239,20 @@
     tab.append(label);
     tab.onclick = () => teach(i);
     tools.firstElementChild.append(tab);
-    const sample = document.createElement('span');
-    if (icon) sample.append(icon.cloneNode(true));
-    sample.append(label);
+    const sample = tab.cloneNode(true);
+    sample.onclick = () => showTip(tourIndex, key);
     preview.append(sample);
   }
 
   const allTips = [
     // 인사할 때는 단계를 세지 않는다. 화자와 파일은 로그인 상태에 따른 단계 순서와 무관하다.
     [null, '조커 탐정 도트', '안녕! 도트예요. 로비는 제가 안내할게요! 대시, 방은 어디서 만들죠?', 5890, [0,980,2010,2430,2720,3870,4520,4800,5150], 'dot/hello'],
-    ['btn-open-create', '개인전', '여기, 방 만들기요! 기본은 2~4명, 확장은 5~6명이에요. 네 명이면 팀전도 되죠, 도트?', 7090, [0,530,700,1660,1980,3230,3620,5210,5380,5690,6040,6510], 'lobby1'],
-    ['btn-open-create', '2:2 팀전', '그럼요! 둘씩 한 팀이에요. 상대 팀의 패를 먼저 다 밝히면 이겨요!', 5090, [0,970,1370,1570,2600,2900,3150,3390,3660,3870,4430], 'dot/teams'],
-    ['btn-open-create', '시작 타일', '그럼 시작 타일은요? 3장부터 5장까지! 자동은 4명까지 4장, 5명부터 3장이에요.', 6390, [0,265,580,1440,2040,3100,3500,4240,4710,5320], 'lobby3'],
-    ['btn-open-create', '기록과 메모', '초보자 모드에선 지난 추리를 다시 볼 수 있어요. 기억 모드에선 내 메모만 보여요.', 5660, [0,430,1080,1380,1760,1980,2110,2280,3210,3530,4240,4440,4840], 'dot/memory'],
+    ['.create-mode', '개인전', '여기, 방 만들기요! 기본은 2~4명, 확장은 5~6명이에요. 네 명이면 팀전도 되죠, 도트?', 8000, [0,760,960,1990,2390,3820,4320,6080,6240,6720,7100,7470], 'lobby1'],
+    ['.create-mode [data-value=team]', '2:2 팀전', '그럼요! 둘씩 한 팀이에요. 상대 팀의 패를 먼저 다 밝히면 이겨요!', 5090, [0,970,1370,1570,2600,2900,3150,3390,3660,3870,4430], 'dot/teams'],
+    ['.create-tiles', '시작 타일', '그럼 시작 타일은요? 3장부터 5장까지! 자동은 4명까지 4장, 5명부터 3장이에요.', 7460, [0,330,710,1760,2440,3700,4100,4920,5590,6390], 'lobby3'],
+    ['.create-log', '기록과 메모', '초보자 모드에선 지난 추리를 다시 볼 수 있어요. 기억 모드에선 내 메모만 보여요.', 5660, [0,430,1080,1380,1760,1980,2110,2280,3210,3530,4240,4440,4840], 'dot/memory'],
     ['btn-open-join', '친구와 함께', '친구가 준 코드는 여기에 입력해요. 관전도 돼요! 대시, 초대는 어떻게 해요?', 5660, [0,370,500,920,1320,2380,2770,3540,4250,4620,5010], 'dot/join'],
-    ['btn-open-create', '방 초대', '대기실에서 초대 링크를 보내면 돼요! 방 코드를 복사해서 보내도 되고요.', 4340, [0,670,920,1280,1610,2270,2420,2760,3220,3590], 'tour-invite'],
+    ['btn-open-create', '방 초대', '대기실에서 초대 링크를 보내면 돼요! 방 코드를 복사해서 보내도 되고요.', 4910, [0,860,1170,1580,1980,2700,2920,3320,3890,4260], 'tour-invite'],
     ['open-heading', '열린 방', '코드가 없어도 괜찮아요. 열린 방에서 자리가 있는 방을 눌러 보세요.', 4810, [0,390,800,1860,2110,2510,2910,3150,3470,3760], 'dot/rooms'],
     ['refresh-rooms', '새로고침', '새 방이 안 보이면 이 화살표로 목록을 새로고침해요.', 3550, [0,150,400,550,1010,1130,1620,2000], 'dot/refresh'],
     ['open-friends', '친구', '여기서 친구 목록을 봐요. 친구 추가는 상대 프로필에서 할 수 있어요.', 4980, [0,430,790,1250,2050,2350,2800,3110,3830,3970,4110], 'dot/friends'],
@@ -255,11 +262,62 @@
     ['btn-logout', '로그아웃', '다른 계정으로 바꾸려면 여기서 로그아웃해요.', 2700, [0,250,720,1260,1610], 'dot/logout'],
     ['lobby-secret', '숨은 숫자', '여기 물음표가 보이죠? 누르면 숨은 숫자가 나타나요!', 3720, [0,280,790,1630,2000,2270,2620], 'dot/secret'],
     ['practice-lobby', '튜토리얼', '다시 연습하고 싶으면 여기서 대시를 불러요!', 2690, [0,240,710,1110,1480,1840], 'dot/practice'],
-    ['open-rules-lobby', '게임 방법', '부르면 바로 오죠! 규칙이 헷갈리면 물음표를 눌러요. 로비 안내도 다시 볼 수 있어요.', 5180, [0,360,620,1300,1610,2090,2600,3400,3630,3960,4170,4320,4430], 'duo-help'],
+    ['open-rules-lobby', '게임 방법', '부르면 바로 오죠! 규칙이 헷갈리면 물음표를 눌러요. 로비 안내도 다시 볼 수 있어요.', 5840, [0,490,790,1500,2010,2560,3100,3830,4080,4480,4750,4920,5140], 'duo-help'],
     ['tour-tools', '게임 화면 위쪽', '게임 중엔 위쪽에서 기록과 메모를 봐요. 친구와 할 땐 채팅도 돼요!', 5170, [0,310,680,1250,1740,2190,3080,3490,3640,3910,4380], 'dot/tools'],
     ['open-ai', 'AI 대전', '혼자 연습할 땐 AI 대전! 인원과 난이도를 고르면 돼요. 그럼, 원탁에서 봐요!', 6640, [0,330,750,1100,1760,2590,3040,3580,3970,4770,5370,5880], 'dot/ai'],
   ];
-  let tips, tourIndex = -1, tourTimer, tourTarget, pendingTour = false;
+  // 사용자가 누를 때마다 한 문답씩 진행한다. 연습용 선택은 실제 방 설정을 바꾸지 않는다.
+  const practice = [
+    ['lobby-secret', '물음표를 눌러요', '안녕! 도트예요. 로비에서 하나 맞혀 볼까요? 물음표 타일을 눌러 봐요!', 0, [0,870,1830,2360,2590,2860,3720,4170,4490,4800], 'dot/try-secret'],
+    ['btn-open-create', '방 만들기를 눌러요', '5가 나왔네요! 친구랑 할 방은 어디서 만들까요?', 0, [0,260,1280,1730,1850,2110,2530], 'try-room'],
+    ['.create-mode', '두 팀으로 나누려면?', '찾았네요! 넷이서 둘씩 팀을 나누려면요?', 0, [0,1050,1470,1850,2090], 'dot/try-team'],
+    ['btn-open-join', '코드 입력을 눌러요', '정답! 반대로, 친구가 방 코드를 보내 줬다면요?', 0, [0,790,1270,1670,1820,2130,2530], 'try-code'],
+    ['tour-tools', '메뉴를 눌러 봐요', '거기 맞아요! 게임 중엔 위쪽에 이런 메뉴가 있어요. 하나 눌러 볼까요?', 0, [0,280,1290,1570,1850,2290,2620,3140,3860,4180,4550], 'dot/try-tools'],
+    [null, '로비 체험 완료', '이제 준비 끝! 원탁에서 만나요!', 0, [0,280,660,1150,1680], 'dot/try-end'],
+  ];
+  const feedback = {
+    hint:['.create-mode [data-value=team]', '팀전을 골라 봐요', '개인전은 각자 겨뤄요. 이번엔 팀전을 골라 봐요!', 0, [0,490,750,1620,2010,2400,2660], 'dot/try-hint'],
+    log:['tour-tools', '지난 추리 확인', '기록! 초보자 모드에선 지난 추리를 다시 볼 수 있어요.', 0, [0,760,1120,1660,1930,2340,2620,2780,2940], 'try-log'],
+    notes:['tour-tools', '나만 보는 메모', '메모! 후보 숫자를 적어 둬요. 나만 볼 수 있어요.', 0, [0,1050,1450,1750,2050,2510,2780,2920,3100], 'try-notes'],
+    chat:['tour-tools', '친구와 대화', '채팅! 친구랑 이야기해요. 팀전엔 팀 채팅도 돼요.', 0, [0,750,1170,2080,2500,2690,3250], 'try-chat'],
+  };
+  const mystery = id('lobby-secret');
+  const sheet = id('create-sheet');
+  const walkthrough = id('tour-create');
+  const tourHome = tour.parentElement;
+  let locked;
+  // 원래 설정창을 그대로 빌리되, 코드를 뽑는 실제 열기 동작은 실행하지 않는다.
+  function showCreateGuide(show) {
+    if (show === walkthrough.open) return;
+    if (show) {
+      locked = sheet.querySelectorAll('.create-code, .create-watch, #btn-create-room, .create-log, .create-tiles');
+      locked.forEach(el => el.inert = true);
+      sheet.querySelectorAll('.create-code .lb-code4 input').forEach((input, i) => input.placeholder = '1720'[i]);
+      walkthrough.append(sheet, tour);
+      sheet.classList.add('open');
+      sheet.scrollTop = 0;
+      walkthrough.showModal();
+      id('create-title').focus({preventScroll:true});
+    } else {
+      walkthrough.close();
+      sheet.classList.remove('open');
+      locked.forEach(el => el.inert = false);
+      sheet.querySelectorAll('.create-code .lb-code4 input').forEach(input => input.removeAttribute('placeholder'));
+      walkthrough.before(sheet);
+      tourHome.append(tour);
+      (tourTarget?.matches('button') && !sheet.contains(tourTarget) ? tourTarget : id('btn-open-create')).focus({preventScroll:true});
+    }
+  }
+  walkthrough.addEventListener('cancel', e => { e.preventDefault(); stopTour(); });
+  let tips, tourIndex = -1, tourTimer, tourTarget, pendingTour = false, response;
+  const practicing = () => tips === practice;
+  const inCard = () => tour.contains(tourTarget);
+  let tourRetry = false;
+  function retryTip() {
+    tourRetry = true;
+    dash?.finishCaption();
+    id('tour-voice').textContent = '다시 듣기';
+  }
   const arrow = document.createElement('i');
   arrow.id = 'tour-arrow';
   arrow.hidden = true;
@@ -267,7 +325,7 @@
   document.body.append(arrow);
   function pointAtLobby() {
     arrow.hidden = true;
-    if (tourIndex < 0 || !tourTarget || tourTarget === preview || !tourTarget.offsetWidth) return;
+    if (tourIndex < 0 || !tourTarget || walkthrough.open || inCard() || !tourTarget.offsetWidth) return;
     const r = tourTarget.getBoundingClientRect();
     const high = r.top > 44;
     arrow.style.left = Math.round(r.left + r.width / 2) + 'px';
@@ -275,80 +333,114 @@
     arrow.classList.toggle('up', !high);
     arrow.hidden = false;
   }
-  const layout = new ResizeObserver(pointAtLobby);
+  function positionTip() {
+    if (walkthrough.open) tourTarget.scrollIntoView({block:'nearest'});
+    pointAtLobby();
+  }
+  const layout = new ResizeObserver(positionTip);
+  layout.observe(sheet);
   layout.observe(lobby);
   layout.observe(tour);
-  window.addEventListener('resize',pointAtLobby);
+  window.addEventListener('resize',positionTip);
   lobby.addEventListener('scroll',pointAtLobby,true);
 
   function stopTour(animate = false) {
     if (tourIndex < 0) return;
     clearTimeout(tourTimer);
     tourIndex = -1;
+    playback++;
     arrow.hidden = true;
-    lobby.classList.remove('tour-hero');
+    lobby.classList.remove('tour-hero','tour-practice');
     dash?.finishCaption();
     tourTarget?.classList.remove('tour-focus');
     player.pause();
     soundPlaying = null;
-    if (tour.contains(document.activeElement)) {
+    if (walkthrough.open) showCreateGuide(false);
+    else if (tour.contains(document.activeElement)) {
       const focus = tourTarget?.matches('button,[tabindex]') ? tourTarget : id('open-rules-lobby');
       focus.focus({preventScroll:true});
     }
+    tourTarget = null;
     if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       tour.classList.add('leaving');
       tourTimer = setTimeout(() => { tour.hidden = true; }, 340);
     } else tour.hidden = true;
   }
 
-  function showTip(index) {
+  function showTip(index, reply = null) {
     clearTimeout(tourTimer);
     if (index >= tips.length) return stopTour(true);
     tourIndex = index;
-    const [target, heading, message, duration, starts, file] = tips[index];
-    id('tour-prev').hidden = index === 0;
-    preview.hidden = target !== 'tour-tools';
+    tourRetry = false;
+    response = reply;
+    const [target, heading, message, duration, starts, file] = feedback[reply] || tips[index];
+    const quick = practicing();
+    const done = index === tips.length - 1;
+    id('tour-prev').hidden = !index || (quick && done);
+    id('tour-all').hidden = !quick || (!!index && !done);
+    preview.hidden = target !== preview.id;
+    for (const [i,button] of Array.from(preview.children).entries()) {
+      button.setAttribute('aria-pressed',String(reply === lessons[i][0]));
+    }
+    if (target === mystery.id && tourTarget !== mystery && mystery.getAttribute('aria-pressed') === 'true') {
+      mystery.textContent = '?';
+      mystery.setAttribute('aria-pressed','false');
+      mystery.setAttribute('aria-label','숨은 숫자 보기');
+    }
     lobby.classList.toggle('tour-hero', target === 'practice-lobby' || target === 'lobby-secret');
     tourTarget?.classList.remove('tour-focus');
-    tourTarget = target ? id(target) : null;
+    const inSheet = target?.startsWith('.') ?? false;
+    tourTarget = inSheet ? sheet.querySelector(target) : target && id(target);
+    showCreateGuide(inSheet);
     tourTarget?.classList.add('tour-focus');
-    id('tour-step').textContent = index ? index + ' / ' + (tips.length - 1) : '';
+    id('tour-step').textContent = quick ? (done ? '완료' : '연습 ' + (index + 1) + ' / ' + (tips.length - 1))
+      : index ? index + ' / ' + (tips.length - 1) : '';
     id('tour-topic').textContent = heading;
-    id('tour-next').textContent = index === tips.length - 1 ? '완료' : '다음';
+    id('tour-skip').hidden = quick && done;
+    id('tour-next').textContent = done ? '완료' : '다음';
     id('tour-voice').textContent = player.muted ? '음성 켜기' : '음성 끄기';
-    dash?.show(id('tour-dash'), index ? 4 : 0);
-    if (index === 0 || index === tips.length - 1) dash?.wave();
+    dash?.show(id('tour-cast'), index ? 4 : 0);
     speak(file);
+    if (index === 0 || index === tips.length - 1) dash?.wave();
     if (dash) dash.showCaption(id('tour-line'), message, starts);
     else id('tour-line').textContent = message;
-    // 소리가 늦게 시작하면 끝까지 기다리되, 재생이 불가능해도 자막은 진행한다.
-    const limit = performance.now() + duration + 4500;
-    function advanceTip() {
-      if (!player.muted && !player.paused && !player.ended && performance.now() < limit) {
-        tourTimer = setTimeout(advanceTip, 150);
-      } else showTip(index + 1);
-    }
-    // 음성 재생이 시작되지 않는 WebKit에서도 다음 장면까지 빈 말풍선이 남지 않게 한다.
-    pointAtLobby();
+    positionTip();
     const opening = id('tour-line').firstElementChild;
     if (opening) opening.style.opacity = '1';
-    tourTimer = setTimeout(() => {
-      if (!player.muted && (player.currentTime < .04 || player.paused || player.error)) {
-        player.pause();
-        dash?.finishCaption();
+
+    // 체험 중에는 음성이 끝나도 사용자를 기다린다. 음원이 멈추면 자막과 재시도 버튼을 보여 준다.
+    const waitForInput = quick || !!reply;
+    let position = 0, lastProgress = performance.now();
+    function advanceTip() {
+      if (player.muted || tourRetry || player.ended) {
+        if (!waitForInput) showTip(index + 1);
+        return;
       }
-      tourTimer = setTimeout(advanceTip, duration - 750);
-    }, 750);
+      const now = performance.now();
+      if (player.currentTime > position) {
+        position = player.currentTime;
+        lastProgress = now;
+      }
+      if (player.error || now - lastProgress >= 4500) {
+        player.pause();
+        retryTip();
+        if (!waitForInput) tourTimer = setTimeout(() => showTip(index + 1), duration);
+        return;
+      }
+      tourTimer = setTimeout(advanceTip, 150);
+    }
+    tourTimer = setTimeout(advanceTip, duration || 400);
   }
 
-  function startTour() {
+  function startTour(quick = true) {
     if (!lobby || lobby.classList.contains('hidden') || !stage.hidden || dialog.open ||
         document.querySelector('dialog[open], .lb-sheet.open')) return;
     clearTimeout(tourTimer);
     tour.classList.remove('leaving');
     tour.hidden = false;
     const guest = id('account-bar').getAttribute('role') === 'group';
-    tips = allTips.filter(([target,,,,,file]) => {
+    lobby.classList.toggle('tour-practice', quick);
+    tips = quick ? practice : allTips.filter(([target,,,,,file]) => {
       if (target === 'account-bar') return file === (guest ? 'dot/guest' : 'dot/profile');
       if (target === 'open-friends') return !guest && !id(target).hidden;
       return true;
@@ -356,19 +448,54 @@
     showTip(0);
   }
   id('tour-prev').onclick = () => showTip(Math.max(0,tourIndex - 1));
-  id('tour-next').onclick = () => showTip(tourIndex + 1);
+  id('tour-all').onclick = () => startTour(false);
+  id('tour-next').onclick = () => {
+    if (practicing() && tourTarget === mystery) mystery.click();
+    else showTip(tourIndex + 1);
+  };
+  // 원래의 타일 뒤집기 핸들러가 먼저 실행된 뒤에만 다음 질문으로 넘어간다.
+  lobby.addEventListener('click', event => {
+    if (tourIndex >= 0 && practicing() && tourTarget === mystery && mystery.contains(event.target)) {
+      showTip(tourIndex + 1);
+    }
+  });
   id('tour-skip').onclick = () => stopTour(true);
   id('tour-voice').onclick = () => {
+    if (tourRetry) return showTip(tourIndex, response);
     player.muted = !player.muted;
     save('davinci_dash_mute', player.muted ? 'yes' : 'no');
     if (player.muted) {
       player.pause();
       dash?.finishCaption();
       id('tour-voice').textContent = '음성 켜기';
-    } else showTip(tourIndex);
+    } else showTip(tourIndex, response);
   };
   document.addEventListener('click', e => {
-    if (tourIndex >= 0 && !tour.contains(e.target)) stopTour();
+    if (tourIndex < 0 || tour.contains(e.target) || mystery.contains(e.target)) return;
+    if (walkthrough.open && walkthrough.contains(e.target)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.target.closest('#close-create')) return stopTour();
+      const mode = e.target.closest('.create-mode button');
+      if (mode && practicing()) {
+        if (mode.dataset.value === 'team') showTip(tourIndex + 1);
+        else showTip(tourIndex, 'hint');
+      }
+      return;
+    }
+    const button = e.target.closest('button,[role="button"],a');
+    if (!button) return;
+    if (!practicing() || !tourTarget || !lobby.contains(button) || button.id === 'practice-lobby') return stopTour();
+    // 체험 중에는 방 만들기·참가·로그아웃 등 실제 버튼의 부작용을 막는다.
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (tourTarget === button) showTip(tourIndex + 1);
+    else {
+      id('tour-step').textContent = '금색 표시를 눌러요';
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        tourTarget.animate([{opacity:1},{opacity:.58},{opacity:1}], {duration:340});
+      }
+    }
   }, true);
   document.addEventListener('keydown', e => {
     if (tourIndex >= 0 && e.key === 'Escape') stopTour();
@@ -427,8 +554,6 @@
     }
     title.focus({preventScroll:true});
     dialog.scrollTop = 0;
-    mascot.querySelector('img').src = 'icons/joker-guide.png';
-    mascot.querySelector('img').alt = '검은 조커 타일 대시';
     dash?.show(mascot);
   }
 
@@ -551,7 +676,7 @@
       say(questionKey(), prompt);
       keys.querySelector('button:enabled').focus({preventScroll:true});
     } else {
-      if (!answered) speak(sceneSound(clip()));
+      if (!answered) narrateScene(clip());
       title.focus({preventScroll:true});
     }
   }
@@ -787,7 +912,7 @@
     if (!cue) {
       if (elapsed >= 8000 && !reminder && !speakingNow) help();
     } else if (clip() === 15) {
-      const wait = cue >= 5 ? lessons[cue-5][5] : [0,2770,3660,3900,3000][cue];
+      const wait = cue >= 5 ? lessons[cue-5][5] : [0,3260,3660,4070,3000][cue];
       if (elapsed > 750 && (player.paused || player.currentTime < .04)) dash?.finishCaption();
       if (!speakingNow && elapsed >= wait) {
         if (cue === 4 + lessons.length) return play(current + 1);
@@ -812,7 +937,7 @@
       if (document.hidden) {
         clearTimeout(tourTimer);
         player.pause();
-      } else showTip(tourIndex);
+      } else showTip(tourIndex, response);
       return;
     }
     if (document.hidden) {
@@ -853,7 +978,7 @@
     progress.style.setProperty('--done', index / scenes.length);
     lastTime = performance.now();
     dash?.show(mascot, sound, table, hello);
-    speak(sceneSound(sound));
+    narrateScene(sound);
     deal();
     point();
     frame = requestAnimationFrame(tick);
@@ -970,7 +1095,7 @@
   }
   function quiet() {
     lastCoachStep = null;
-    if (stage.hidden && !match?.active) player.pause();
+    if (tourIndex < 0 && stage.hidden && !match?.active) player.pause();
   }
   function endRound() {
     if (!coaching) return;
@@ -987,7 +1112,7 @@
     player.play().catch(()=>{});
   }
   function stopDice() {
-    if (!dialog.open && stage.hidden) {
+    if (tourIndex < 0 && !dialog.open && stage.hidden) {
       player.pause();
       dash?.pause(true);
     }
