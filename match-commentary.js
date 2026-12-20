@@ -78,7 +78,7 @@ function createMatchDash({dash, player, blocked}) {
     oops: ['아… 제 촉도 빗나갔네요.', [0, 307, 518, 698]],
     tight: ['둘 다 한 장… 나 왜 숨 참고 있지?', [0, 175, 307, 473, 1170, 1300, 1450, 1640, 1910]],
     glasses: ['와, AI 안경 낀 거 아니죠?', [0, 720, 1160, 1460, 1580, 1700]],
-    dot: ['어? 안경은 대시가 꼈는데?', [0, 460, 814, 1170]],
+    dot: ['어? 안경은 대시가 꼈는데?', [0, 540, 930, 1340]],
     punch: ['어? 낀 건 저네요.', [0, 570, 715, 850]],
     quiet: ['저 너무 시끄럽죠? 하하, 조용히 할게요.', [0, 160, 425, 1270, 2040, 2390]],
   };
@@ -138,10 +138,16 @@ function createMatchDash({dash, player, blocked}) {
     const bottom = labels.length ? area.bottom - Math.max(...labels.map(r => r.bottom)) : 0;
     if (result && top < result.offsetHeight + 14) result.classList.add('compact-result');
     const reserved = result && top >= result.offsetHeight + 10 ? result.offsetHeight + 10 : 0;
+    let lower = 0;
     if (reserved) result.style.top = (top - reserved/2) + 'px';
+    else if (result && bottom >= result.offsetHeight + 8) {
+      // 아바타로 위쪽이 좁아진 경우 내 이름표 아래 빈 공간을 우선 사용한다.
+      lower = result.offsetHeight + 8;
+      result.style.top = (area.height-lower/2)+'px';
+    }
     if (box.hidden) return;
     const above = top - reserved;
-    const below = bottom - 20;
+    const below = bottom - lower - 20;
     const space = above >= 62 ? above : below;
     if (space >= 62) {
       const size = Math.min(96, Math.floor(space-4));
@@ -169,7 +175,7 @@ function createMatchDash({dash, player, blocked}) {
       return;
     }
     const [text, starts] = speech[line];
-    const hold = {quiet:3650, glasses:2670, tight:3020, dot:1890, punch:1890}[line] || 2310;
+    const hold = {quiet:3650, glasses:2670, tight:3020, dot:2050, punch:1890}[line] || 2310;
     const enabled = audible && !player.muted;
     const start = performance.now();
     function silent() {
@@ -181,7 +187,7 @@ function createMatchDash({dash, player, blocked}) {
     }
     if (enabled) {
       delete player.dataset.silentAt;
-      player.src = 'audio/dash/match/' + line + '.mp3';
+      player.src = 'audio/dash/match/' + line + '.mp3' + (line === 'dot' ? '?v=3' : '');
       dash.showCaption(caption, text, starts);
       if (caption.firstElementChild) caption.firstElementChild.style.opacity = "1";
       player.play().catch(silent);

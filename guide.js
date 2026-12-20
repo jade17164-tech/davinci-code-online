@@ -88,16 +88,16 @@
   const speech = {
     deal: '둘이서 4장씩 받아요. 첫 장은 자동으로 놓여요.',
     small: '잘했어요! 작은 2가 왼쪽에 왔어요.',
-    sorted: '2, 6, 10! 작은 수부터 잘 놓았어요.',
+    sorted: '2, 6, 10! 대시, 그럼 조커는 어디에 놔요?',
     jokerLeft: '2 앞에 조커를 뒀네요! 상대는 0이나 1로 생각할 수도 있어요.',
     jokerMiddle: '숫자 사이에 조커를 숨겼네요. 상대는 진짜 숫자인지 조커인지 고민하겠죠?',
     jokerBefore: '어라, 검은 10 바로 앞에 조커를 뒀네요! 6과 10이 공개되면 상대는 7, 8, 9 중 하나라고 생각할 수도 있어요.',
     jokerRight: '어라! 검은 10 뒤에 조커를 뒀네요. 10이 공개되면 상대는 11을 의심하겠죠? 조커일 수도 있으니 확정은 아니에요.',
     eight: '8이네요! 이제 내 패에 넣어 볼게요.',
-    placed: '좋아요! 이제 상대 패를 맞힐 차례예요.',
+    placed: '쏙! 대시, 이제 상대 숫자를 맞히면 되죠?',
     correct: '정답! 상대의 흰 4가 공개됐어요.',
     opponent: '이번엔 상대가 검은 타일을 뽑았어요.',
-    position: '어디에 끼웠는지 기억해 둬요. 자리도 단서예요.',
+    position: '대시, 어디에 끼웠는지 봤어요? 자리도 단서예요!',
     ask: '상대가 내 조커를 가리키며 물어요. “검은 5인가요?”',
     wrong: '조커였죠! 틀린 상대는 방금 뽑은 검은 7을 공개하고 차례를 넘겨요.',
     six: '검은 6이 나왔어요!',
@@ -122,9 +122,18 @@
   }
   const sceneSound = n => [6,11,14,15,16,17].includes(n) ? 'scene' + n : n;
   const questionKey = () => clip() === 14 ? 'hint14' : 'ask' + clip();
+  const replies = {
+    sorted: [0,330,550,1120,1740,2050,2390,2700],
+    placed: [0,640,1210,1440,1780,2160,2480],
+    position: [0,390,800,1190,1960,2320],
+  };
   function say(key, target = line) {
-    target.textContent = speech[key];
-    speak(key);
+    const starts = replies[key];
+    if (starts) title.textContent = '도트  ·  ' + scenes[current].heading;
+    else if (key === 'ask') title.textContent = '대시  ·  상대 차례';
+    speak(starts ? 'dot/' + key : key);
+    if (starts && dash) dash.showCaption(target, speech[key], starts);
+    else target.textContent = speech[key];
   }
   function reached(sound, beat = 1) {
     const index = scenes.findIndex(s => s.sound === sound);
@@ -154,13 +163,28 @@
     else if (soundPlaying) speak(soundPlaying);
   };
   function speak(n) {
+    dash?.finishCaption();
+    if (tourIndex >= 0 || !stage.hidden) {
+      const dot = typeof n === 'string' && n.startsWith('dot/');
+      const name = dot ? '도트' : '대시';
+      const actor = tourIndex >= 0 ? id('tour-dash') : mascot;
+      actor.dataset.speaker = name;
+      const img = actor.querySelector('img');
+      img.src = dot ? 'icons/dot-guide.png' : 'icons/joker-guide.png';
+      if (actor === mascot) {
+        img.alt = dot ? '흰 조커 타일 도트' : '검은 조커 타일 대시';
+        hello.title = name + '에게 인사하기';
+        hello.setAttribute('aria-label', hello.title);
+      }
+      dash?.selectGuide(dot);
+    }
     const request = ++playback;
     soundPlaying = n;
     player.pause();
     labelVoice();
     if (!n || player.muted) return;
     const file = typeof n === 'number' ? String(n).padStart(2, '0') : 'guide/' + n;
-    const version = n === 'lobby-hello' ? '?v=hello2' : n === 'lobby1' ? '?v=hello1' : '';
+    const version = n === 'lobby1' ? '?v=hello1' : '';
     player.src = 'audio/dash/' + file + '.mp3' + version;
     player.play().catch(error => {
       if (playback !== request || error.name === 'AbortError') return;
@@ -192,7 +216,7 @@
   const preview = id('tour-tools');
   const lessons = [
     ['log', '기록', '위쪽 기록을 보세요. 초보자 모드에선 이렇게 지난 추리를 다시 볼 수 있어요.', '상대가 검은 5를 지목했어요. 오답!', [0,285,620,1390,1780,2220,2550,2770,3190,3390,3550,3670], 4500],
-    ['notes', '메모', '메모는 나만 볼 수 있어요. 기억 모드에선 기록 대신 직접 단서를 적어 봐요.', '내 메모  ·  흰 4 옆은 검은 5일까?', [0,335,580,710,840,1440,1720,2130,2400,2650,2960,3290,3630], 4550],
+    ['notes', '메모', '대시한텐 비밀! 상대 타일을 누르고 후보랑 제외할 숫자를 표시해요.', '내 메모  ·  2번째 검은 타일  ·  후보 5  ·  제외 6', [0,730,1650,2010,2460,2910,3330,3690,3990], 5210],
     ['chat', '채팅', '친구와 할 땐 여기서 채팅해요. 팀전은 팀끼리도 말할 수 있어요. AI전엔 채팅이 없어요.', '상대  ·  방금 추리 아까웠다!', [0,365,490,620,980,1770,2120,2570,2770,2900,3570,4260,4760], 5850],
   ];
   for (const [i,[key,label]] of lessons.entries()) {
@@ -210,26 +234,26 @@
   }
 
   const allTips = [
-    // 인사하는 동안에는 버튼과 단계 번호를 표시하지 않는다.
-    [null, '조커 탐정 대시', '안녕! 대시예요. 이제 로비 화면을 하나씩 설명해 드릴게요.', 4120, [0,680,1440,1680,1940,2350,2760,3170]],
-    ['btn-open-create', '개인전', '먼저, 방 만들기에서 개인전을 골라요. 2~4명은 기본, 5~6명은 확장 개인전이에요!', 6560, [0,660,810,1380,1890,2550,3550,3940,5230,5560]],
-    ['btn-open-create', '2:2 팀전', '넷이서 두 명씩 한 팀! 상대 팀의 패를 먼저 다 밝히면 이겨요.', 4500, [0,460,635,965,1170,1870,2130,2350,2530,2770,2880,3310]],
-    ['btn-open-create', '시작 타일', '3~5장 중에서 골라요. 자동은 4명까지 4장, 5명부터 3장이에요.', 5500, [0,965,1400,2100,2450,3060,3610,4200]],
-    ['btn-open-create', '기록과 메모', '초보자 모드는 지난 추리를 다시 볼 수 있어요. 기억 모드에선 직접 쓴 메모만 보여요.', 5300, [0,390,820,1080,1390,1620,1760,1860,2600,2870,3280,3570,3820,4250]],
-    ['btn-open-join', '친구와 함께', '친구가 준 코드는 여기에 입력해요. 관전으로 참가하면 구경도 할 수 있어요.', 4700, [0,370,550,890,1210,2070,2540,3050,3420,3570,3710]],
+    // 인사할 때는 단계를 세지 않는다. 화자와 파일은 로그인 상태에 따른 단계 순서와 무관하다.
+    [null, '조커 탐정 도트', '안녕! 도트예요. 로비는 제가 안내할게요! 대시, 방은 어디서 만들죠?', 5890, [0,980,2010,2430,2720,3870,4520,4800,5150], 'dot/hello'],
+    ['btn-open-create', '개인전', '먼저, 방 만들기에서 개인전을 골라요. 2~4명은 기본, 5~6명은 확장 개인전이에요!', 6560, [0,660,810,1380,1890,2550,3550,3940,5230,5560], 'lobby1'],
+    ['btn-open-create', '2:2 팀전', '넷이라면 둘씩 한 팀은 어때요? 상대 팀의 패를 먼저 다 밝히면 이겨요!', 5160, [0,680,1030,1150,1450,2510,2770,3040,3370,3640,3780,4180], 'dot/teams'],
+    ['btn-open-create', '시작 타일', '3~5장 중에서 골라요. 자동은 4명까지 4장, 5명부터 3장이에요.', 5500, [0,965,1400,2100,2450,3060,3610,4200], 'lobby3'],
+    ['btn-open-create', '기록과 메모', '초보자 모드에선 지난 추리를 다시 볼 수 있어요. 기억 모드에선 내 메모만 보여요.', 5660, [0,430,1080,1380,1760,1980,2110,2280,3210,3530,4240,4440,4840], 'dot/memory'],
+    ['btn-open-join', '친구와 함께', '친구가 준 코드는 여기에 입력해요. 관전도 돼요! 대시, 초대는 어떻게 해요?', 5660, [0,370,500,920,1320,2380,2770,3540,4250,4620,5010], 'dot/join'],
     ['btn-open-create', '방 초대', '방을 만들면 대기실에서 코드를 복사하거나 초대 링크를 보낼 수 있어요.', 4400, [0,210,590,1400,1700,2180,2600,2820,3100,3300], 'tour-invite'],
-    ['open-heading', '열린 방', '코드가 없어도 괜찮아요. 열린 방에서 자리가 있는 방을 눌러 보세요.', 4120, [0,340,700,1670,1900,2200,2540,2710,3040,3270], 'tour-rooms'],
-    ['refresh-rooms', '새로고침', '새 방이 안 보이면 이 화살표로 목록을 새로고침해요.', 3170, [0,170,370,520,820,930,1440,1750], 'tour-refresh'],
-    ['open-friends', '친구', '여기서 친구 목록을 봐요. 친구 추가는 상대 프로필에서 할 수 있어요.', 4300, [0,330,600,985,1660,1960,2340,2650,3090,3250,3410], 'tour-friends'],
-    ['account-bar', '내 프로필', '내 이름을 누르면 승률과 지금까지 모은 칭호를 볼 수 있어요.', 3640, [0,100,370,670,1020,1460,1750,2040,2180,2340], 'tour-profile'],
-    ['account-bar', '게스트', '게스트로 플레이하면 전적과 칭호는 저장되지 않아요.', 3220, [0,420,1020,1460,1800,2270], 'tour-guest'],
-    ['btn-open-settings', '설정', '톱니바퀴를 누르면 원하는 배경색으로 바꿀 수 있어요.', 3220, [0,540,890,1210,1640,2000,2150], 'tour-settings'],
-    ['btn-logout', '로그아웃', '다른 계정으로 바꾸려면 여기서 로그아웃해요.', 2750, [0,270,810,1200,1500], 'tour-logout'],
-    ['lobby-secret', '숨은 숫자', '여기 물음표가 보이죠? 누르면 숨은 숫자가 나타나요!', 3290, [0,230,760,1460,1810,2030,2350], 'tour-secret'],
-    ['practice-lobby', '튜토리얼', '다시 연습하고 싶을 땐 여기서 저랑 한 판 더 해요!', 3120, [0,250,659,875,1010,1330,1610,1730,1950,2140], 'tour-practice'],
-    ['open-rules-lobby', '게임 방법', '규칙이 헷갈리면 물음표를 눌러요. 로비 안내도 다시 볼 수 있어요.', 3940, [0,290,790,1350,1920,2200,2480,2750,2900,3030], 'tour-help'],
-    ['tour-tools', '게임 화면 위쪽', '게임 중엔 위쪽에서 기록과 메모를 봐요. 친구와 할 땐 채팅도 돼요!', 4340, [0,230,490,940,1330,1710,2250,2610,2770,2990,3440], 'tour-tools'],
-    ['open-ai', 'AI 대전', '혼자 연습할 땐 AI 대전! 인원과 난이도를 고르면 돼요. 그럼 원탁에서 봐요!', 5900, [0,300,750,1110,1450,2210,2610,3110,3550,4080,4340,4910], 'lobby6'],
+    ['open-heading', '열린 방', '코드가 없어도 괜찮아요. 열린 방에서 자리가 있는 방을 눌러 보세요.', 4810, [0,390,800,1860,2110,2510,2910,3150,3470,3760], 'dot/rooms'],
+    ['refresh-rooms', '새로고침', '새 방이 안 보이면 이 화살표로 목록을 새로고침해요.', 3550, [0,150,400,550,1010,1130,1620,2000], 'dot/refresh'],
+    ['open-friends', '친구', '여기서 친구 목록을 봐요. 친구 추가는 상대 프로필에서 할 수 있어요.', 4980, [0,430,790,1250,2050,2350,2800,3110,3830,3970,4110], 'dot/friends'],
+    ['account-bar', '내 프로필', '내 이름을 누르면 승률과 지금까지 모은 칭호를 볼 수 있어요.', 4040, [0,200,560,1010,1420,1910,2200,2640,2780,2940], 'dot/profile'],
+    ['account-bar', '게스트', '게스트로 플레이하면 전적과 칭호는 저장되지 않아요.', 3270, [0,460,1040,1450,1830,2340], 'dot/guest'],
+    ['btn-open-settings', '설정', '톱니바퀴를 누르면 원하는 배경색으로 바꿀 수 있어요.', 3550, [0,620,1120,1570,2120,2410,2570], 'dot/settings'],
+    ['btn-logout', '로그아웃', '다른 계정으로 바꾸려면 여기서 로그아웃해요.', 2700, [0,250,720,1260,1610], 'dot/logout'],
+    ['lobby-secret', '숨은 숫자', '여기 물음표가 보이죠? 누르면 숨은 숫자가 나타나요!', 3720, [0,280,790,1630,2000,2270,2620], 'dot/secret'],
+    ['practice-lobby', '튜토리얼', '다시 연습하고 싶으면 여기서 대시를 불러요!', 2690, [0,240,710,1110,1480,1840], 'dot/practice'],
+    ['open-rules-lobby', '게임 방법', '부르면 바로 오죠! 규칙이 헷갈리면 물음표를 눌러요. 로비 안내도 다시 볼 수 있어요.', 5180, [0,360,620,1300,1610,2090,2600,3400,3630,3960,4170,4320,4430], 'duo-help'],
+    ['tour-tools', '게임 화면 위쪽', '게임 중엔 위쪽에서 기록과 메모를 봐요. 친구와 할 땐 채팅도 돼요!', 5170, [0,310,680,1250,1740,2190,3080,3490,3640,3910,4380], 'dot/tools'],
+    ['open-ai', 'AI 대전', '혼자 연습할 땐 AI 대전! 인원과 난이도를 고르면 돼요. 그럼, 원탁에서 봐요!', 6640, [0,330,750,1100,1760,2590,3040,3580,3970,4770,5370,5880], 'dot/ai'],
   ];
   let tips, tourIndex = -1, tourTimer, tourTarget, pendingTour = false;
   const arrow = document.createElement('i');
@@ -290,7 +314,7 @@
     id('tour-voice').textContent = player.muted ? '음성 켜기' : '음성 끄기';
     dash?.show(id('tour-dash'), index ? 4 : 0);
     if (index === 0 || index === tips.length - 1) dash?.wave();
-    speak(file || (index ? 'lobby' + index : 'lobby-hello'));
+    speak(file);
     if (dash) dash.showCaption(id('tour-line'), message, starts);
     else id('tour-line').textContent = message;
     // 소리가 늦게 시작하면 끝까지 기다리되, 재생이 불가능해도 자막은 진행한다.
@@ -321,7 +345,7 @@
     tour.hidden = false;
     const guest = id('account-bar').getAttribute('role') === 'group';
     tips = allTips.filter(([target,,,,,file]) => {
-      if (target === 'account-bar') return file === (guest ? 'tour-guest' : 'tour-profile');
+      if (target === 'account-bar') return file === (guest ? 'dot/guest' : 'dot/profile');
       if (target === 'open-friends') return !guest && !id(target).hidden;
       return true;
     });
@@ -399,6 +423,8 @@
     }
     title.focus({preventScroll:true});
     dialog.scrollTop = 0;
+    mascot.querySelector('img').src = 'icons/joker-guide.png';
+    mascot.querySelector('img').alt = '검은 조커 타일 대시';
     dash?.show(mascot);
   }
 
@@ -715,8 +741,8 @@
       tab.setAttribute('aria-pressed',String(i === index));
     }
     tools.lastElementChild.textContent = example;
-    title.textContent = '대시  ·  ' + label;
-    speak('teach-' + key);
+    title.textContent = (key === 'notes' ? '도트' : '대시') + '  ·  ' + label;
+    speak(key === 'notes' ? 'dot/notes' : 'teach-' + key);
     if (dash && !player.muted) {
       dash.showCaption(line,text,starts);
       if (line.firstElementChild) line.firstElementChild.style.opacity = '1';

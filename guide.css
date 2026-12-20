@@ -251,6 +251,13 @@ html:has(#rules-modal[open],#guide-stage:not([hidden])) { overflow:hidden }
 }
 #tour-dash img { display:block; width:100% }
 #tour-dash.dash-ready img { visibility:hidden }
+#tour-dash:not(.dash-ready) canvas, .guide-mascot:not(.dash-ready) canvas { visibility:hidden }
+#tour-dash::after {
+  content:attr(data-speaker); position:absolute; bottom:-6px; left:50%; transform:translateX(-50%);
+  padding:2px 9px; border-radius:12px; font-size:12px; font-weight:800; line-height:1.35;
+  color:#ffda89; background:#052522; border:1px solid #d9ab6080; white-space:nowrap;
+}
+#tour-dash[data-speaker="도트"]::after { color:#09493e; background:#ffefc5 }
 .tour-bubble {
   position:relative; flex:1; min-width:0; padding:14px 16px 4px;
   background:linear-gradient(130deg,#124e44,#062d2a 85%); border:1px solid #ceaf6c;
@@ -294,10 +301,19 @@ html:has(#rules-modal[open],#guide-stage:not([hidden])) { overflow:hidden }
   #tour-line { font-size:14px; line-height:1.4; min-height:4.2em }
 }
 @media (prefers-reduced-motion:no-preference) {
-  #tour-dash { animation:dash-arrive .48s cubic-bezier(.18,.92,.34,1.14) both }
+  #tour-dash[data-speaker="도트"] img, .guide-mascot[data-speaker="도트"] img { animation:dot-roll .58s ease-in-out both }
+  #tour-dash[data-speaker="대시"] img, .guide-mascot[data-speaker="대시"] img { animation:dash-arrive .45s ease-out both }
   .tour-bubble { animation:dash-bubble .3s .12s ease-out both }
   #lobby-tour.leaving { animation:dash-away .32s ease-in both }
-  @keyframes dash-arrive { from { transform:translateX(-65vw) rotate(-18deg) } }
+  @keyframes dot-roll {
+    0% { transform:translate(-26%,9%) scale(.58) rotate(-360deg) }
+    76% { transform:translateY(3%) scale(1.03,.94) rotate(6deg) }
+  }
+  @keyframes dash-arrive {
+    0% { transform:translateY(10%) scale(.7) rotate(12deg) }
+    40% { transform:translateY(-9%) scale(.94) }
+    80% { transform:translateY(3%) scale(1.04,.93) }
+  }
   @keyframes dash-bubble { from { opacity:0; transform:translate(-6px,10px) scale(.96) } }
   @keyframes dash-away { to { transform:translateY(115%); opacity:0 } }
 }

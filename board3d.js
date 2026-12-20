@@ -21,7 +21,7 @@
 // 높이는 현황판과 조작부를 제외한 실제 원탁 영역이다. 각도는 수직축 기준.
 function boardView(n, width, height, portrait) {
   if (n < 4) return {depth:1, span:1, pol:.92};
-  const depth = portrait ? Math.max(1, Math.min(n === 4 ? 1.17 : 1.72, height / width * 1.14)) : 1;
+  const depth = portrait ? Math.max(1, Math.min(n === 4 ? 1.36 : 1.72, height / width * 1.14)) : 1;
   const span = portrait ? 1 : Math.max(1, Math.min(n === 4 ? 1.14 : 1.32, width / height * .66));
   return {depth, span, pol:n === 4 ? .79 : portrait ? .64 : .76};
 }
@@ -45,7 +45,7 @@ function createBoard3D(prefix = '') {
 
   let canvas, appEl, labelsEl, panelsEl, renderer, scene, camera, world, tileGroup, tileGeo, clock;
   let S = null, pickCb = null, zoom = 1, hover = null, pickables = [], raf = 0;
-  let guide = null;
+  let guide = null, renderFace, felt;
   let fit = 1;     // 테이블을 화면에 얼마나 꽉 채울지 (작을수록 크게 보인다)
   let glyph = 1, compact = false, short = false, surface, depth = 1, span = 1, defaultPol = .92;
   const cam = { az: 0, pol: 0.92, rad: 20, tgt: new V3(0, 0, 0.4) };
@@ -124,24 +124,41 @@ function createBoard3D(prefix = '') {
     m.material = [e, e, e, e, faceMat(pz, t.color, t.num), faceMat(nz, t.color, t.num)];
   }
 
-  /* ---------- 원목 상판 텍스처 ---------- */
-  function woodTex() {
-    const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
-    const b = g.createLinearGradient(0, 0, 512, 380);
-    b.addColorStop(0, '#a87542'); b.addColorStop(.5, '#83502c'); b.addColorStop(1, '#60351e');
-    g.fillStyle = b; g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 200; i++) {
-      g.strokeStyle = `rgba(58,33,14,${Math.random() * .1})`; g.lineWidth = Math.random() * 2.2 + .3;
-      const y = Math.random() * 512; g.beginPath(); g.moveTo(0, y);
-      g.bezierCurveTo(170, y + (Math.random() * 18 - 9), 340, y + (Math.random() * 18 - 9), 512, y + (Math.random() * 12 - 6));
-      g.stroke();
+  /* 튜토리얼과 실전 모두 같은 펠트를 쓰고, 인원 변경 뒤에도 재사용한다. */
+  function feltTex() {
+    if (felt) return felt;
+    const c = document.createElement('canvas');
+    c.width = c.height = 1024;
+    const g = c.getContext('2d');
+    const tint = g.createRadialGradient(512,490,35,512,512,512);
+    tint.addColorStop(0,'#23674f');
+    tint.addColorStop(.58,'#12513f');
+    tint.addColorStop(.92,'#07382e');
+    tint.addColorStop(1,'#04221f');
+    g.fillStyle = tint; g.fillRect(0,0,1024,1024);
+    const cloth = g.getImageData(0,0,1024,1024);
+    for (let i=0;i<cloth.data.length;i+=4) {
+      const grain = (Math.random()+Math.random()-1)*12;
+      for (let j=0;j<3;j++) cloth.data[i+j] += grain;
     }
-    // 가장자리에만 얇은 금빛 상감선을 넣어 패 주변은 비워 둔다.
-    for (const r of [239,243]) {
-      g.beginPath(); g.arc(256,256,r,0,2*Math.PI);
-      g.strokeStyle = 'rgba(255,214,135,.55)'; g.lineWidth = r === 239 ? 1 : 2; g.stroke();
+    g.putImageData(cloth,0,0);
+    g.translate(512,512);
+    for (const r of [183,197,472,484]) {
+      g.strokeStyle = r>200 ? '#f0cf7799' : '#d6cd813f';
+      g.lineWidth = r===484 ? 3 : 1.6;
+      g.beginPath(); g.arc(0,0,r,0,2*Math.PI); g.stroke();
     }
-    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+    g.fillStyle = '#e3d88860';
+    for (let i=0;i<60;i++) {
+      if (i%15===0) {
+        g.beginPath(); g.moveTo(0,-211); g.lineTo(6,-197);
+        g.lineTo(0,-177); g.lineTo(-6,-197); g.fill();
+      } else g.fillRect(-1,-194,2,i%5 ? 4 : 9);
+      g.rotate(Math.PI/30);
+    }
+    felt = new THREE.CanvasTexture(c);
+    felt.encoding = THREE.sRGBEncoding;
+    return felt;
   }
   let _ghost = null;
   function ghostMat() {
@@ -192,14 +209,15 @@ function createBoard3D(prefix = '') {
     labelsEl.querySelectorAll('.b3d-pl, .b3d-dl').forEach(e => e.remove());
     panelsEl.querySelector('.b3d-sb')?.remove();
     builtN = n; const Rt = tableR(n);
+    labelsEl.dataset.seats = n;
 
     const edge = new THREE.MeshStandardMaterial({ color: 0x4a2f18, roughness: .7 });
-    const topMat = new THREE.MeshStandardMaterial({ map: woodTex(), roughness: .75 });
+    const topMat = new THREE.MeshStandardMaterial({ map: feltTex(), roughness: 1 });
     // CylinderGeometry 머티리얼 순서: 옆면, 윗면, 아랫면
     const top = new THREE.Mesh(new THREE.CylinderGeometry(Rt, Rt, 0.4, 72), [edge, topMat, edge]);
     surface = new THREE.Group(); world.add(surface);
     top.position.y = -0.2; top.receiveShadow = true; surface.add(top);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(Rt + 0.1, 0.25, 18, 96), new THREE.MeshStandardMaterial({ color: 0x603019, roughness: .38 }));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(Rt + 0.1, 0.25, 18, 96), new THREE.MeshStandardMaterial({ color: 0x915229, roughness: .38 }));
     rim.rotation.x = Math.PI / 2; rim.position.y = 0.02; rim.castShadow = true; surface.add(rim);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(Rt + 0.5, Rt + 0.8, 0.5, 72), new THREE.MeshStandardMaterial({ color: 0x2b1810, roughness: .8 }));
     base.position.y = -0.62; surface.add(base);
@@ -227,7 +245,7 @@ function createBoard3D(prefix = '') {
       if (!prefix) { d.type = 'button'; d.dataset.seat = i; }
       labelsEl.appendChild(d);
     }
-    // 남은 타일 수는 이름표에 붙이면 커져서 타일을 가린다. 구석 현황판에 모아 둔다.
+    // 참가자 목록은 미공개 수와 전체 장수를 함께 보여 준다.
     const sb = document.createElement('div'); sb.className = 'b3d-sb'; sb.id = prefix + 'b3d-sb'; panelsEl.appendChild(sb);
     arrangeSeats();
   }
@@ -246,8 +264,9 @@ function createBoard3D(prefix = '') {
       return;
     }
     short = !compact && H <= 500 && W > H;
-    const top = compact ? 32 : short ? 78 : 88;
-    const bottom = compact ? 30 : short ? 20 : 124;
+    const top = compact ? 56 : short ? 100 : 120;
+    // 5~6인 세로 화면은 양옆 이름표가 가운데까지 온다. 내 자리 밑에 추리 결과 한 줄을 확보한다.
+    const bottom = compact ? (builtN >= 5 ? 86 : 40) : short ? 34 : 124;
     const height = Math.max(1, H - top - bottom);
     const view = boardView(builtN, W, height, compact);
     if (defaultPol !== view.pol) cam.pol = defaultPol = view.pol;
@@ -426,7 +445,11 @@ function createBoard3D(prefix = '') {
       const h = Math.max(0.02, cnt * 0.075);
       m.scale.y = h; m.position.y = h / 2; m.visible = cnt > 0 && focus == null;
       const el = document.getElementById(prefix + 'b3d-dl-' + c);
-      if (el) el.textContent = (c === 'black' ? '검은 ' : '흰 ') + cnt;
+      if (el) {
+        const color = c === 'black' ? '검은' : '흰';
+        el.textContent = prefix ? color+' '+cnt : cnt+'장';
+        if (!prefix) el.setAttribute('aria-label',color+' 타일 '+cnt+'장');
+      }
       const can = !!s.canDraw && m.visible;
       el?.classList.toggle('available',can && !prefix);
       m.material.emissive.setHex(can ? 0x090805 : 0x000000);
@@ -451,8 +474,11 @@ function createBoard3D(prefix = '') {
       const dead = isDead(p), turn = !S.over && S.turn === pi;
       el.className = 'b3d-pl' + (turn ? ' turn' : '') + (dead ? ' dead' : '');
       if (!prefix) {
-        el.innerHTML = '<b>' + esc(p.name) + '</b>';
-        el.setAttribute('aria-label', p.name + ' 패 확대');
+        const count = hiddenCount(p);
+        el.innerHTML = (renderFace?.(p.nickname || p.name) || '') + '<b>' + esc(p.name) + '</b>';
+        const face = el.querySelector('.room-face');
+        if (face) face.dataset.count = count;
+        el.setAttribute('aria-label', p.name + ' 패 확대 · 미공개 ' + count + '장' + (turn?' · 현재 차례':''));
         el.setAttribute('aria-pressed', String(focus === pi));
         return;
       }
@@ -496,17 +522,26 @@ function createBoard3D(prefix = '') {
         const q = project(anchor), w = appEl.clientWidth, h = appEl.clientHeight;
         const hw = el.offsetWidth / 2 + 6;
         let x = side ? q.x + Math.sign(st.d.x)*11 : q.x;
-        let y = q.y + (pi ? -22 : 30);
-        if (frontView && side && !compact) {
+        const hh = el.offsetHeight/2;
+        const gap = short ? 13 : compact ? 20 : 29;
+        let y = q.y + (pi ? -hh-gap : hh+gap);
+        if (frontView && side && !compact && w>=h) {
           const outside = project(st.center.clone().addScaledVector(st.d, 2.4));
-          x = outside.x + Math.sign(st.d.x)*hw;
+          // 비스듬한 자리에서는 긴 패의 가장 바깥쪽 모서리보다 더 멀리 이름을 둔다.
+          const sign = Math.sign(st.d.x);
+          const end = st.center.clone().addScaledVector(st.r, Math.sign(st.r.x*sign)*racks[pi].scale.x/2);
+          end.addScaledVector(st.d,1.15);
+          end.y=1.7;
+          const edge = project(end);
+          x = sign * (Math.max(sign*outside.x,sign*edge.x)+hw);
           y = outside.y;
         } else if (frontView && side && st.d.z > .1) {
           if (S.n === 6) y = middle;
-          if (S.n === 5) y -= 15;
+          // 5인전에서는 아래쪽 두 자리를 패 길이와 무관하게 두 줄 사이에 둔다.
+          if (S.n === 5) y = project(new V3(0,0,-st.Rs*depth*(compact ? .36 : .51))).y;
         }
         el.style.left = Math.min(Math.max(x,hw),w-hw)+'px';
-        el.style.top = Math.min(Math.max(y,compact ? 16 : 71), h-16)+'px';
+        el.style.top = Math.min(Math.max(y,hh+(compact ? 3 : 59)),h-hh-3)+'px';
         return;
       }
       if (labelMode === 'chip') {
@@ -628,6 +663,7 @@ function createBoard3D(prefix = '') {
       if (renderer) return;
       canvas = opts.canvas; appEl = opts.app; labelsEl = opts.labels;
       panelsEl = opts.panels || labelsEl;
+      renderFace = opts.roomFace;
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;

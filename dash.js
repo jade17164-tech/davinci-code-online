@@ -1,4 +1,4 @@
-// 대시 한 명을 로비, 연습 대국, 실전 안내가 공유한다.
+// 대시와 도트가 로비, 튜토리얼, 실전에서 한 캔버스와 음성 재생기를 공유한다.
 window.createDash = function(player) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
@@ -12,6 +12,8 @@ window.createDash = function(player) {
   let hitArea, helloUntil = 0, onLogin = false;
   let surpriseAt = -Infinity, correctAt = -Infinity, sweat, gasp;
   let result, frown, reaction, glasses, dot, dotLoading;
+  let actors, guidingDot = false, dotStart = 0;
+  let lastStage, lastActor, entranceAt = -Infinity, pivot;
   const resultSeconds = 1.8;
   const confetti = [];
   const clamp = n => Math.max(0,Math.min(1,n));
@@ -25,6 +27,41 @@ window.createDash = function(player) {
   function ease(t, a, b) {
     const u = clamp((t-a)/(b-a));
     return u*u*(3-2*u);
+  }
+  // 캐릭터 전체를 몸 중심으로 회전한다. 같은 화자의 다음 문장에는 다시 등장하지 않는다.
+  function entrance(now) {
+    const actor = dot?.scene.visible ? dot.scene : root;
+    const stage = table || host;
+    if (lastStage !== stage || lastActor !== actor) {
+      lastActor = actor;
+      lastStage = stage;
+      entranceAt = now;
+    }
+    const roll = actor !== root;
+    const duration = roll ? 580 : 450;
+    const t = (now-entranceAt)/duration;
+    if (result || reduced.matches || t >= 1) {
+      if (entranceAt !== -Infinity) {
+        actors.position.set(0,0,0);
+        actors.rotation.set(0,0,0);
+        actors.scale.setScalar(1);
+        entranceAt = -Infinity;
+      }
+      return;
+    }
+    const travel = 1-ease(t,0,.76);
+    const jump = arc(t,0,.72);
+    const land = arc(t,.72,.89);
+    const bounce = arc(t,.89,1);
+    const size = 1-(roll ? .39 : .26)*travel-.13*jump;
+    actors.rotation.set(-.22*jump, (roll ? -.28 : .36)*travel,
+      (roll ? 2*Math.PI : -.28)*travel + (roll ? -.09 : .08)*land);
+    actors.scale.set(size+.04*land,size-.08*land+.02*bounce,size);
+    pivot.copy(actor.position);
+    pivot.y -= .45*actor.scale.y;
+    actors.position.copy(pivot).multiply(actors.scale).applyQuaternion(actors.quaternion).negate().add(pivot);
+    actors.position.x -= (roll ? 1.12 : .5)*travel;
+    actors.position.y += (roll ? .17 : .41)*jump - .56*travel - .12*land + .05*bounce;
   }
   function victoryMotion(t) {
     return {
@@ -117,6 +154,12 @@ window.createDash = function(player) {
       hitArea.style.left = source.x+'px';
       hitArea.style.top = source.y+height*.35+'px';
     }
+    if (guidingDot && dot) {
+      time += dt;
+      guideDotPose();
+    }
+    entrance(performance.now());
+    if (guidingDot && dot) return;
     if (target) {
       const dx = target.x-source.x;
       const dy = target.y-source.y;
@@ -390,7 +433,11 @@ window.createDash = function(player) {
     piece(new THREE.BoxGeometry(.215,.08,.12),frame,0,.348,.51);
     return rig;
   }
-  // 안경 농담이 시작될 때만 도트를 준비한다. 대시의 캔버스와 조명을 그대로 쓴다.
+  // 도트가 등장하는 안내 또는 실전 대화에서만 한 번 준비한다.
+  function prepareDot() {
+    if (dot || dotLoading || !renderer) return;
+    dotLoading = loadDot().catch(() => {}).finally(() => { dotLoading = null; });
+  }
   async function loadDot() {
     const {scene, animations} = await new THREE.GLTFLoader().loadAsync('icons/dot.glb?v=1');
     const mouth = scene.getObjectByName('Mouth');
@@ -405,8 +452,50 @@ window.createDash = function(player) {
     scene.position.y = -.22;
     const mixer = new THREE.AnimationMixer(scene);
     mixer.clipAction(animations[0]).play();
-    world.add(scene);
+    actors.add(scene);
     dot = {scene, mouth, mixer};
+    // 로딩 도중 건너뛰거나 다른 화면으로 옮겼다면 화자를 바꾸지 않는다.
+    if (guidingDot) selectGuide(true, true);
+  }
+
+  function selectGuide(isDot, loaded = false) {
+    if (isDot === guidingDot && !loaded) return;
+    guidingDot = isDot;
+    if (isDot) prepareDot();
+    if (!renderer) return;
+    if (isDot && !dot) host?.classList.remove('dash-ready');
+    root.visible = !isDot || (!dot && !!table);
+    if (dot) {
+      dot.scene.visible = isDot;
+      dot.scene.position.set(0,-.22,0);
+      dot.scene.rotation.set(0,0,0);
+      dot.scene.scale.setScalar(1);
+    }
+    dotStart = performance.now();
+    last = 0;
+    start();
+  }
+  function guideDotPose() {
+    const t = (performance.now()-dotStart)/1000;
+    const speaking = !player.muted && !player.paused && !player.ended;
+    const still = reduced.matches;
+    // 인사가 끝나도 입 모양은 남은 대사의 실제 음량을 따라간다.
+    dot.mixer.setTime(still ? .65 : Math.min(1.88,t));
+    if (!still) {
+      const amp = speaking ? (samples?.[Math.floor(player.currentTime*30)] ?? .35) : 0;
+      dot.mouth.scale.y = .72 + amp;
+    }
+    const body = dot.scene;
+    const sway = still ? 0 : .03*sin(3*t);
+    if (table) {
+      body.position.copy(root.position);
+      body.position.y += sway;
+      body.scale.copy(root.scale);
+      body.rotation.set(-.35,.25,sway);
+    } else {
+      body.position.y = -.22 + sway;
+      body.rotation.z = sway;
+    }
   }
 
   function resetReaction() {
@@ -463,11 +552,15 @@ window.createDash = function(player) {
         result.complete = t >= resultSeconds;
       } else if (reaction) {
         matchPose(now, reduced.matches ? 0 : Math.min((now-last)/1000,.08));
+      } else if (guidingDot) {
+        if (!dot) return;
+        guideDotPose();
       } else if (!reduced.matches || !last) {
         const dt = reduced.matches ? 0 : Math.min((now-last)/1000,.08);
         const greeting = (onLogin || host.id === 'tour-dash') ? (reduced.matches ? .8 : clamp((helloUntil-time)*3)) : 0;
         pose(dt, null, greeting);
       }
+      entrance(now);
       renderer.render(world,camera);
       if (result) {
         canvas.hidden = false;
@@ -538,7 +631,10 @@ window.createDash = function(player) {
       root.add(star);
       confetti.push(star);
     }
-    world.add(root);
+    actors = new THREE.Group();
+    pivot = new THREE.Vector3();
+    actors.add(root);
+    world.add(actors);
     camera = new THREE.OrthographicCamera(-2.73,2.73,2.26,-3.20,.1,30);
     camera.position.set(0,0,9);
     const sun = (color,energy,x,y,z) => {
@@ -552,6 +648,7 @@ window.createDash = function(player) {
     sun(0xb6d6ff,.64,3,2,2);
     renderer = new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
     renderer.outputEncoding = THREE.sRGBEncoding;
+    if (guidingDot) selectGuide(true, true);
     if (table) enter();
     else start();
   }
@@ -561,12 +658,15 @@ window.createDash = function(player) {
     root.scale.setScalar(.79);
     root.position.set(-4.5,2.64*.79,-3.06);
     distance = 0;
-    table.setGuide({root,animate:advance});
+    table.setGuide({root:actors,animate:advance});
+    prepareDot();
     if (hitArea) hitArea.hidden = frozen || reduced.matches;
     host.classList.add('on-table');
   }
   function leave() {
     if (!table) return;
+    lastStage = null;
+    if (guidingDot) selectGuide(false);
     table.setGuide(null);
     if (hitArea) hitArea.hidden = true;
     hitArea = null;
@@ -578,7 +678,7 @@ window.createDash = function(player) {
     if (root) {
       root.scale.setScalar(1);
       root.position.set(0,0,0);
-      world.add(root);
+      world.add(actors);
     }
   }
 
@@ -630,13 +730,11 @@ window.createDash = function(player) {
   player.addEventListener('volumechange', () => { if (player.muted) finishCaption(); });
 
   const dash = {
-    showCaption, finishCaption,
+    showCaption, finishCaption, selectGuide,
     get dotReady() { return !!dot; },
     react(target, motion, line) {
       dash.show(target, line === 'tight' ? 6 : 4);
-      if (line === 'glasses' && renderer && !dotLoading) {
-        dotLoading = loadDot().catch(() => { dotLoading = null; });
-      }
+      if (line === 'glasses') prepareDot();
       if (line === 'dot') {
         root.visible = false;
         dot.scene.visible = true;
@@ -647,6 +745,7 @@ window.createDash = function(player) {
     stopReaction() {
       if (!reaction) return;
       resetReaction();
+      lastStage = null;
       dash.pause(true);
     },
     leave,
@@ -662,16 +761,19 @@ window.createDash = function(player) {
       }
     },
     wave() {
+      if (guidingDot && !frozen && !reduced.matches) dotStart = performance.now();
       if ((table || onLogin || host?.id === 'tour-dash') && !frozen && !reduced.matches) helloUntil = time + (onLogin ? 1.7 : 1.16);
     },
     aim(pos) { target = pos; },
     show(target, number = 0, nextTable = null, button = null) {
       resetReaction();
+      if (guidingDot && (host !== target || host?.id !== 'tour-dash')) selectGuide(false);
       result?.dispose();
       surpriseAt = -Infinity;
       correctAt = -Infinity;
       step = number;
       if (!target) return;
+      if (target.id === 'tour-dash' && number === 0) lastStage = null;
       if (table !== nextTable) leave();
       if (host !== target) {
         host?.classList.remove('dash-ready');
