@@ -65,11 +65,14 @@
     keys.append(key);
   }
 
-  // 장면 번호(1~15는 기존 녹음 번호), 제목, 대사, 지금 할 일, 강조할 대상, 도움말.
+  // 녹음 번호는 진행 순서와 독립적이다. 뒤의 연습 패와 추리 순서를 그대로 유지한다.
+  const TILES = 18, ORDER = 19;
   const scenes = [
-    [1, '목표', '안녕! 난 조커 탐정 대시예요. 내 패가 다 들키기 전에 상대 패를 전부 맞히면 승리!', '검정과 흰색에 각각 0~11과 조커 1장', null, '아래 금색 첫 장 받기를 눌러요. 두 사람에게 4장씩 나눠 줄게요.'],
+    [TILES, '타일 알아보기', '안녕! 난 조커 탐정 대시예요. 검은 타일도, 흰 타일도, 0부터 11까지 한 장씩 있어요.', '', null, '숫자를 하나 눌러 봐요. 같은 숫자가 검은색과 흰색에 한 장씩 있죠?'],
+    [ORDER, '순서 정하기', '누가 먼저 할까요? 주사위를 굴려서 작은 수가 나온 사람부터 시작해요. 비긴 사람만 다시 굴려요.', '', null, '아래 주사위 굴리기를 눌러 봐요. 누가 먼저 할까요?'],
+    [1, '목표', '내 패가 다 들키기 전에 상대 패를 전부 맞히면 승리!', '내가 먼저! 이제 시작 패를 받아요', null, '아래 금색 첫 장 받기를 눌러요. 두 사람에게 4장씩 나눠 줄게요.'],
     [11, '시작 패', '내 숫자는 나만 볼 수 있어요. 작은 수가 왼쪽이니까 2는 6 앞에 놓아요.', '2 / 4　흰 6 왼쪽의 + 를 눌러요', 'slot', '2는 6보다 작아요. 내 패의 흰 6 왼쪽에 있는 + 를 눌러요.'],
-    [2, '타일 순서', '검은색과 흰색에 0부터 11까지 하나씩! 내 패는 왼쪽부터 작은 수대로 놓아요.', '3 / 4　흰 6 오른쪽의 + 를 눌러요', 'slot', '10이 가장 크니까 내 패 맨 오른쪽의 +를 눌러요.'],
+    [2, '타일 순서', '내 패는 왼쪽부터 작은 수대로 놓아요.', '3 / 4　흰 6 오른쪽의 + 를 눌러요', 'slot', '10이 가장 크니까 내 패 맨 오른쪽의 +를 눌러요.'],
     [3, '조커', '아, 저처럼 줄이 그어진 조커요? 어디에 놔도 돼요!', '4 / 4　원하는 + 자리를 눌러요', 'slot', '조커는 숫자가 없어요. 아래 + 네 곳 중 마음에 드는 곳을 눌러요.'],
     [12, '첫 차례', '우리 차례예요! 검은 더미나 흰 더미를 눌러 한 장 뽑아요.', '가운데 더미 두 개 중 하나를 눌러요', 'deck', '게임판 가운데 쌓여 있는 검은 더미와 흰 더미 중 하나를 눌러요.'],
     [13, '첫 배치', '자리가 보이죠? 더하기를 눌러서 쏙, 끼워 넣어요.', '6과 10 사이의 + 를 눌러요', 'slot', '8은 6보다 크고 10보다 작아요. 두 숫자 사이의 + 를 눌러요.'],
@@ -86,6 +89,7 @@
   const mainSteps = scenes.findIndex(s => s.sound === 16);
   // 실전의 기존 녹음과 구분한다. 각 키는 audio/dash/guide 안의 파일 이름과 같다.
   const speech = {
+    first: '나는 2, 상대는 5! 2가 더 작으니까, 내가 먼저예요.',
     deal: '둘이서 4장씩 받아요. 첫 장은 자동으로 놓여요.',
     small: '잘했어요! 작은 2가 왼쪽에 왔어요.',
     sorted: '2, 6, 10! 대시, 그럼 조커는 어디에 놔요?',
@@ -120,9 +124,12 @@
     speech['help' + scene.sound] = scene.help;
     speech['scene' + scene.sound] = scene.message;
   }
-  const sceneSound = n => [3,6,11,14,15,16,17].includes(n) ? 'scene' + n : n;
+  const sceneSound = n => [1,2,3,6,11,14,15,16,17,TILES,ORDER].includes(n) ? 'scene' + n : n;
   const questionKey = () => clip() === 14 ? 'hint14' : 'ask' + clip();
   const replies = {
+    scene18: ['scene18', [0,810,1100,1480,1850,2630,3060,3720,4030,4720,5230,5740,6010,6430]],
+    scene19: ['scene19', [0,360,760,1580,2280,2790,3100,3350,3710,4290,5050,5390,5820,6120]],
+    first: ['first', [0,470,900,1330,1820,2080,2300,2990,3350]],
     scene14: ['scene14', [0,1020,1320,1780,2220,2700,3430,4330,4670,4850,5110,5620]],
     scene3: ['scene3', [0,470,880,1120,1630,2310,2620,2910]],
     sorted: ['dot/sorted', [0,330,550,1120,1740,2050,2390,2700]],
@@ -519,6 +526,7 @@
 
   function close() {
     stopTour();
+    leaveStart();
     cancelAnimationFrame(frame);
     player.pause();
     dash?.finishCaption();
@@ -598,7 +606,7 @@
     id('guide-flat').hidden = false;
     if (stage.hidden) return;
     dash?.show(mascot, clip());
-    if (current >= 0) deal();
+    if (current >= 0 && !inStart()) deal();
     else if (stage.classList.contains('complete')) {
       // 마지막 장면 이후 그래픽 기능이 꺼져도 빈 연습판이 남지 않게 한다.
       id('guide-flat').textContent = '튜토리얼 완료';
@@ -653,11 +661,119 @@
     say(key, guessing ? prompt : line);
   }
 
+  // 실제 방에 굴림을 보내지 않는다. 이후의 '내 첫 차례'와 이어지는 두 사람의 예시다.
+  const samples = id('guide-tiles'), order = id('guide-order');
+  const dial = order.querySelector('.ds-dial');
+  const tags = Array.from(dial.querySelector('.ds-tags').children);
+  const example = [2, 5];
+  const inStart = () => clip() === TILES || clip() === ORDER;
+  let practiceDice, diceTable;
+
+  function compareTiles(number) {
+    for (const button of samples.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button.textContent === number));
+    }
+    id('guide-pair').textContent = '검은 ' + number + ' 한 장  ·  흰 ' + number + ' 한 장';
+  }
+  for (const suit of samples.querySelectorAll('[data-suit]')) {
+    const row = suit.querySelector('.sample-row');
+    for (let i = 0; i < 12; i++) {
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.textContent = String(i);
+      tile.setAttribute('aria-label', suit.dataset.suit + ' ' + i + ' 짝 보기');
+      if (i === 6 || i === 9) tile.className = 'underlined';
+      tile.onclick = () => {
+        compareTiles(tile.textContent);
+        reminder = 'paired';
+        stage.classList.remove('nudge');
+      };
+      row.append(tile);
+    }
+  }
+
+  function leaveStart() {
+    diceTable?.dispose();
+    diceTable = null;
+    samples.hidden = order.hidden = true;
+    stage.classList.remove('show-start');
+  }
+
+  function flatDice() {
+    diceTable?.dispose();
+    diceTable = null;
+    dial.classList.add('flat');
+    dial.querySelector('canvas').hidden = true;
+  }
+  dial.querySelector('canvas').addEventListener('webglcontextlost', flatDice);
+  function showStart(sound) {
+    marker = null;
+    stage.classList.add('show-start');
+    board.classList.remove('choosing', 'multiple');
+    pointers.forEach(pointer => pointer.hidden = true);
+    scene.textContent = '';
+    if (sound === TILES) {
+      samples.hidden = false;
+      compareTiles('6');
+      return;
+    }
+    order.hidden = false;
+    order.querySelector('strong').textContent = '작은 수부터 시작해요';
+    order.querySelector('.sample-lead span').textContent = '같은 눈이 나오면 비긴 사람만 다시 굴려요';
+    tags.forEach(tag => {
+      tag.classList.remove('first');
+      tag.dataset.face = '?';
+      tag.querySelector('b').textContent = '';
+    });
+    if (!table || !practiceDice || dial.classList.contains('flat')) return flatDice();
+    try {
+      diceTable = practiceDice.makeTable(dial, strength => {
+        if (clip() === ORDER && cue === 1 && !document.hidden) practiceDice.sound.dice(strength);
+      });
+      tags.forEach((tag,i) => diceTable.put(i,i,2,i === 0,0,false,tag));
+    } catch {
+      flatDice();
+    }
+  }
+
+  function rollExample() {
+    if (clip() !== ORDER || cue) return;
+    clearReminder();
+    cue = 1;
+    lastTime = performance.now();
+    speak(null);
+    order.querySelector('strong').textContent = '주사위가 굴러가요';
+    line.textContent = '어느 쪽이 더 작을까요?';
+    practiceDice?.sound.unlock();
+    tags.forEach((tag,i) => diceTable?.put(i,i,2,i === 0,example[i],true,tag));
+    controls();
+  }
+  function revealOrder() {
+    cue = 2;
+    elapsed = 0;
+    order.querySelector('strong').textContent = '내가 먼저예요!';
+    order.querySelector('.sample-lead span').textContent = '2가 5보다 작으니까 나부터 시작해요';
+    tags.forEach((tag,i) => {
+      tag.dataset.face = String.fromCodePoint(0x267f + example[i]);
+      tag.querySelector('b').textContent = example[i];
+    });
+    tags[0].classList.add('first');
+    if (!diceTable) practiceDice?.sound.dice(.48);
+    say('first');
+    controls();
+  }
+
   function controls() {
     actions.replaceChildren();
     const sound = clip();
     if (current) button('이전', () => guessing ? selectNumber(false) : play(current - 1));
-    if (cue === MISSED) {
+    if (sound === TILES) {
+      button('순서 정하기', () => play(current + 1), 'primary');
+    } else if (sound === ORDER) {
+      const roll = button(cue === 2 ? '다음' : cue ? '굴리는 중…' : '주사위 굴리기',
+        () => cue === 2 ? play(current + 1) : rollExample(), 'primary');
+      roll.disabled = cue === 1;
+    } else if (cue === MISSED) {
       button('다시 추리', () => {
         cue = 0;
         stage.classList.remove('missed');
@@ -673,8 +789,11 @@
       button('힌트 보기', () => help());
     }
     // 계속 추리를 누른 자리에 처음부터 버튼이 생기면 두 번째 터치로 진행을 잃는다.
-    if (current && current < mainSteps) button('처음부터', () => play());
-    else button('다시 듣기', () => speak(soundPlaying));
+    if (!inStart() && sound !== 1 && current < mainSteps) button('처음부터', () => play());
+    else button('다시 듣기', () => {
+      elapsed = 0;
+      speak(soundPlaying);
+    }).disabled = sound === ORDER && cue === 1;
   }
 
   function selectNumber(show, answered = false) {
@@ -716,7 +835,7 @@
   }
 
   function choose(pick) {
-    if (current < 0 || cue || guessing || document.hidden) return;
+    if (current < 0 || inStart() || cue || guessing || document.hidden) return;
     if (pick.type === 'deck' && state.canDraw) {
       if (clip() === 12) choices.color = pick.color;
       else if (pick.color !== 'black') return help();
@@ -730,7 +849,7 @@
 
   // 올바른 입력은 보드의 pointerup 또는 2D 버튼의 click에서 먼저 처리된다.
   board.addEventListener('click', event => {
-    if (!event.target.closest('#dash-hello') && !guessing) help();
+    if (!inStart() && !event.target.closest('#dash-hello') && !guessing) help();
   });
   board.addEventListener('pointerdown', event => {
     if (guessing && !event.target.closest('#dash-hello')) help();
@@ -923,7 +1042,10 @@
     // 자동 장면에서는 음성이 끝나길 기다리되 로딩 실패로 멈추지 않게 한다.
     const speakingNow = !player.muted && !player.paused && !player.ended && !player.error && elapsed < 15000;
     if (!cue) {
-      if (elapsed >= 8000 && !reminder && !speakingNow) help();
+      if (elapsed >= (inStart() ? 12000 : 8000) && !reminder && !speakingNow) help();
+    } else if (clip() === ORDER) {
+      if (cue === 1 && elapsed >= (practiceDice?.duration ?? 1450) + 50) revealOrder();
+      else if (cue === 2 && !speakingNow && elapsed >= 3900) return play(current + 1);
     } else if (clip() === 15) {
       const wait = cue >= 5 ? lessons[cue-5][5] : [0,3260,3660,4070,3000][cue];
       if (elapsed > 750 && (player.paused || player.currentTime < .04)) dash?.finishCaption();
@@ -965,6 +1087,7 @@
   });
 
   function play(index = 0) {
+    leaveStart();
     if (current < 0) openTable();
     cancelAnimationFrame(frame);
     current = index;
@@ -990,10 +1113,15 @@
     title.focus({preventScroll:true});
     progress.style.setProperty('--done', index / scenes.length);
     lastTime = performance.now();
-    dash?.show(mascot, sound, table, hello);
+    if (inStart()) {
+      dash?.show(mascot, sound === TILES ? 1 : 4);
+      showStart(sound);
+    } else {
+      dash?.show(mascot, sound, table, hello);
+      deal();
+      point();
+    }
     narrateScene(sound);
-    deal();
-    point();
     frame = requestAnimationFrame(tick);
   }
 
@@ -1026,8 +1154,9 @@
   function summary() {
     show('게임 방법', '내 패를 지키면서 상대의 숨은 타일을 모두 맞히면 이겨요.', '한눈에 보는 규칙');
     scene.innerHTML = `<ol>
+      <li><b>타일</b> 검은색과 흰색, 두 색 모두 0부터 11까지 한 장씩 있어요. 조커(−)도 색마다 한 장씩, 모두 26장이에요.</li>
       <li><b>순서</b> 주사위 눈이 작은 사람부터 시작해요. 동점인 사람만 다시 굴려요.</li>
-      <li><b>시작</b> 검정과 흰색에 각각 0~11과 조커가 한 장씩 있어요. 첫 장은 자동으로 놓이고 나머지는 + 자리를 골라요.</li>
+      <li><b>시작</b> 첫 장은 자동으로 놓이고 나머지는 + 자리를 골라요.</li>
       <li><b>배치</b> 작은 수부터 놓아요. 같은 수는 검은색 먼저, 조커(−)는 어디든 놓아요.</li>
       <li><b>내 차례</b> 한 장 뽑아 +에 놓고 상대의 숨은 패를 한 번 이상 맞혀 봐요.</li>
       <li><b>정답</b> 맞힌 상대 타일을 눕혀요. 새로 뽑지 않고 더 추리하거나 내 패를 숨긴 채 턴을 넘겨요.</li>
@@ -1135,5 +1264,7 @@
     blocked: () => coaching || dialog.open || !stage.hidden || !!document.querySelector('dialog[open]') ||
       !id('guess-modal').classList.contains('hidden')
   });
-  window.gameGuide = {welcome, close, coach, endRound, quiet, dice, stopDice, match};
+  window.gameGuide = {welcome, close, coach, endRound, quiet, dice, stopDice, match,
+    setPracticeDice(config) { practiceDice = config; }
+  };
 })();

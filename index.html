@@ -647,7 +647,7 @@ body.in-lobby .game-container { max-width: 440px; }
   .lb-sheet .lb-grab { display: none; }
 }
 </style>
-<link rel="stylesheet" href="guide.css?v=roomtalk1">
+<link rel="stylesheet" href="guide.css?v=firsttiles1">
 <link rel="stylesheet" href="login.css?v=profile1">
 <link rel="stylesheet" href="rooms.css?v=memory2">
 <link rel="stylesheet" href="desktop.css?v=lounge1" media="(min-width:960px) and (min-height:501px)">
@@ -1190,6 +1190,43 @@ body.in-lobby .game-container { max-width: 440px; }
     <button type="button" id="dash-hello" title="대시에게 인사하기" aria-label="대시에게 인사하기" hidden></button>
     <div id="guide-pointer" aria-hidden="true"></div>
     <div id="guide-flat" hidden></div>
+    <section id="guide-tiles" class="guide-start" aria-label="타일 구성" hidden>
+      <div class="tile-sample">
+        <div class="sample-lead">
+          <strong>검은색도 흰색도 <em>0부터 11까지</em></strong>
+          <span>숫자를 눌러 같은 번호를 찾아보세요</span>
+        </div>
+        <div class="sample-suit" data-suit="검은">
+          <div>검은 타일 <small>12장</small></div>
+          <div class="sample-row"></div>
+        </div>
+        <div class="sample-suit" data-suit="흰">
+          <div>흰 타일 <small>12장</small></div>
+          <div class="sample-row"></div>
+        </div>
+        <output id="guide-pair"></output>
+        <div class="sample-jokers"><i aria-hidden="true">−</i><i aria-hidden="true">−</i>
+          <span>조커도 색마다 한 장씩 있어요</span>
+        </div>
+      </div>
+    </section>
+    <section id="guide-order" class="guide-start" aria-label="주사위 연습" hidden>
+      <div class="sample-lead" aria-live="polite">
+        <strong></strong>
+        <span></span>
+      </div>
+      <div class="ds-stage">
+        <div class="ds-dial">
+          <div class="ds-inlay"></div>
+          <canvas aria-hidden="true"></canvas>
+          <div class="ds-tags">
+            <div class="self"><span>나</span><b></b></div>
+            <div><span>상대</span><b></b></div>
+          </div>
+        </div>
+      </div>
+      <span>연습 예시 · 실전에서는 매 판 새로 굴려요</span>
+    </section>
     <section id="guide-tools" aria-label="게임 도구 연습" hidden>
       <div role="group" aria-label="기록, 메모, 채팅"></div>
       <p aria-live="polite"></p>
@@ -1316,15 +1353,15 @@ body.in-lobby .game-container { max-width: 440px; }
 <script src="vendor/GLTFLoader.js"></script>
 <script src="dash.js?v=crown2"></script>
 <script src="match-commentary.js?v=felt3"></script>
-<script src="guide.js?v=roomtalk1"></script>
+<script src="guide.js?v=firsttiles1"></script>
 <script src="board3d.js?v=last1"></script>
 <script type="module">
 import { createRoomInvite, newInviteId, seatInvitee } from './invite.js?v=3';
 import { seatId, seatPatch, leavePatch, claimSeat, resolveVotes } from './room-access.js';
-import {beginDice, applyDice} from './dice-order.js';
+import {beginDice, applyDice, ROLL_MS} from './dice-order.js';
 import {createDiceScreen} from './dice-screen.js?v=2';
 import {createNotebook,noteRef} from './notebook.js?v=1';
-import {diceSound} from './dice-scene.js';
+import {diceSound, makeTable} from './dice-scene.js';
 import { newDuel, playMove, botAction, botView, levels } from './ai.js?v=memory2';
 import { createRoundResult, playRoundChord } from './round-result.js?v=duo1';
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
@@ -3978,6 +4015,7 @@ const Sfx = (() => {
     myturn: () => play(() => { tone(587, 587, 0.12, 'triangle', 0.18); tone(784, 784, 0.12, 'triangle', 0.18, 0.1); tone(1175, 1175, 0.3, 'triangle', 0.18, 0.2); }),
   };
 })();
+window.gameGuide.setPracticeDice({makeTable, duration:ROLL_MS, sound:Sfx});
 const diceScreen = createDiceScreen({
   clock:presence.now, sound:Sfx, toggle:()=>sfxSwitch.click(), exit:handleExitOrDestroyRoom,
   submit(request) {
