@@ -101,6 +101,9 @@ button.onclick = async () => {
         audio.currentTime > .05 && audio.duration > 0, file+' 음성 재생 실패');
     }
     await hear('scene18.mp3');
+    const caption = () => find('#guide-line').textContent;
+    check(caption().includes('상대가 숨긴 숫자') && caption().includes('타일이 몇 장인지'),
+      '숫자 범위보다 먼저 게임 목표를 소개하고 타일 개수를 질문');
     for (const color of ['검은','흰']) {
       const buttons = frame.contentDocument.querySelectorAll('#guide-tiles [data-suit="'+color+'"] button');
       check(Array.from(buttons,b=>b.textContent).join(',')==='0,1,2,3,4,5,6,7,8,9,10,11',
@@ -110,16 +113,27 @@ button.onclick = async () => {
     const selected = frame.contentDocument.querySelectorAll('#guide-tiles button[aria-pressed=true]');
     check(selected.length===2 && Array.from(selected).every(b=>b.textContent==='11') &&
       voiceFile()==='scene18.mp3','숫자를 누르면 두 색의 같은 번호만 강조하고 음성 유지');
+    await until(()=>caption().includes('26장'), '타일 수 설명 자막 누락');
+    check(voiceFile()==='scene18.mp3' && caption().includes('0부터 11까지') && caption().includes('12장씩'),
+      '같은 인사 음원에서 0~11과 색별 12장, 조커 포함 26장으로 연결');
+    await until(()=>audio.currentTime > 15.2, '긴 타일 설명이 중간에 끊김');
+    check(!find('#guide-stage').classList.contains('nudge') && voiceFile()==='scene18.mp3',
+      '대사가 끝나기 전에 도움말이 나오지 않음');
     await step(1,'#guide-actions .primary');
     await hear('scene19.mp3');
+    check(caption().includes('누가 먼저') && caption().includes('주사위로 정해요'),
+      '주사위를 굴리는 이유부터 안내');
     check(find('#guide-order .sample-lead').textContent.includes('비긴 사람만') &&
       find('#guide-order .flat'), '3D 미지원 환경에서도 동점자 재굴림 안내');
     await step(2,'#guide-actions .primary');
     check(find('#guide-actions .primary').disabled,'굴리는 중 중복 입력 방지');
     await hear('first.mp3');
+    check(caption().includes('우리가 먼저'), '사용자 관점에서 순서 안내');
     check(find('#guide-order .first').textContent==='나2' &&
       find('#guide-order .ds-tags > div:last-child').textContent==='상대5','작은 눈이 먼저인 순서와 수치 표시');
     await hear('scene1.mp3');
+    check(caption().includes('실전처럼') && caption().includes('첫 장을 받아'),
+      '순서 결정 후 한 판을 시작하고 첫 장 받기로 연결');
     check(find('#guide-order').hidden && !find('#guide-flat span'),'주사위 후 빈 판에서 시작');
     await hear('help1.mp3');
     check(find('#guide-stage').classList.contains('nudge') && find('#guide-line').textContent.includes('첫 장 받기'),

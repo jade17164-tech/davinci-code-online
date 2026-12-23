@@ -504,7 +504,8 @@ html:has(#rules-modal[open],#guide-stage:not([hidden])) { overflow:hidden }
 #guide-stage.show-start { background:#042723; border-color:#e7c78142 }
 #guide-stage.show-start #guide-actions button:not(.primary) { background:#0d4139; border-color:#54877d }
 #guide-stage.show-start #guide-progress { background:#37625a }
-#guide-stage.show-start #guide-line { line-height:1.48; text-wrap:pretty }
+/* 인사에서 타일 설명으로 넘어갈 때 터치할 타일과 주사위가 움직이지 않게 한다. */
+#guide-stage.show-start #guide-line { line-height:1.48; min-height:3lh; text-wrap:pretty }
 #guide-stage.show-start .guide-intro { align-content:center; gap:5px 9px }
 .guide-start {
   container-type:size; box-sizing:border-box; position:absolute; inset:0;

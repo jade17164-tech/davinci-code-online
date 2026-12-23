@@ -68,9 +68,9 @@
   // 녹음 번호는 진행 순서와 독립적이다. 뒤의 연습 패와 추리 순서를 그대로 유지한다.
   const TILES = 18, ORDER = 19;
   const scenes = [
-    [TILES, '타일 알아보기', '안녕! 난 조커 탐정 대시예요. 검은 타일도, 흰 타일도, 0부터 11까지 한 장씩 있어요.', '', null, '숫자를 하나 눌러 봐요. 같은 숫자가 검은색과 흰색에 한 장씩 있죠?'],
-    [ORDER, '순서 정하기', '누가 먼저 할까요? 주사위를 굴려서 작은 수가 나온 사람부터 시작해요. 비긴 사람만 다시 굴려요.', '', null, '아래 주사위 굴리기를 눌러 봐요. 누가 먼저 할까요?'],
-    [1, '목표', '내 패가 다 들키기 전에 상대 패를 전부 맞히면 승리!', '내가 먼저! 이제 시작 패를 받아요', null, '아래 금색 첫 장 받기를 눌러요. 두 사람에게 4장씩 나눠 줄게요.'],
+    [TILES, '타일 알아보기', '검은색과 흰색, 둘 다 0부터 11까지 12장씩 있어요. 조커도 한 장씩 더하면 모두 26장이죠!', '', null, '숫자를 하나 눌러 봐요. 같은 숫자가 검은색과 흰색에 한 장씩 있죠?'],
+    [ORDER, '순서 정하기', '그럼, 누가 먼저 시작할까요? 이건 주사위로 정해요! 작은 수가 나온 사람이 먼저고, 비긴 사람만 다시 굴려요.', '', null, '아래 주사위 굴리기를 눌러 봐요. 누가 먼저 할까요?'],
+    [1, '실전처럼 한 판', '자, 이제 저랑 실전처럼 한 판 해 봐요! 상대의 숫자를 먼저 다 맞히면 이겨요. 첫 장을 받아 볼까요?', '첫 장을 받아 볼까요?', null, '아래 금색 첫 장 받기를 눌러요. 두 사람에게 4장씩 나눠 줄게요.'],
     [11, '시작 패', '내 숫자는 나만 볼 수 있어요. 작은 수가 왼쪽이니까 2는 6 앞에 놓아요.', '2 / 4　흰 6 왼쪽의 + 를 눌러요', 'slot', '2는 6보다 작아요. 내 패의 흰 6 왼쪽에 있는 + 를 눌러요.'],
     [2, '타일 순서', '내 패는 왼쪽부터 작은 수대로 놓아요.', '3 / 4　흰 6 오른쪽의 + 를 눌러요', 'slot', '10이 가장 크니까 내 패 맨 오른쪽의 +를 눌러요.'],
     [3, '조커', '아, 저처럼 줄이 그어진 조커요? 어디에 놔도 돼요!', '4 / 4　원하는 + 자리를 눌러요', 'slot', '조커는 숫자가 없어요. 아래 + 네 곳 중 마음에 드는 곳을 눌러요.'],
@@ -89,7 +89,7 @@
   const mainSteps = scenes.findIndex(s => s.sound === 16);
   // 실전의 기존 녹음과 구분한다. 각 키는 audio/dash/guide 안의 파일 이름과 같다.
   const speech = {
-    first: '나는 2, 상대는 5! 2가 더 작으니까, 내가 먼저예요.',
+    first: '우린 2, 상대는 5네요! 2가 더 작으니까, 우리가 먼저예요!',
     deal: '둘이서 4장씩 받아요. 첫 장은 자동으로 놓여요.',
     small: '잘했어요! 작은 2가 왼쪽에 왔어요.',
     sorted: '2, 6, 10! 대시, 그럼 조커는 어디에 놔요?',
@@ -126,10 +126,20 @@
   }
   const sceneSound = n => [1,2,3,6,11,14,15,16,17,TILES,ORDER].includes(n) ? 'scene' + n : n;
   const questionKey = () => clip() === 14 ? 'hint14' : 'ask' + clip();
+  // 첫 녹음은 인사와 타일 설명을 한 파일로 이어서 재생한다. 자막만 음성에 맞춰 바꾼다.
+  const greeting = '안녕! 조커 탐정 대시예요. 다빈치 코드는 상대가 숨긴 숫자를 맞히는 게임이에요. 먼저 타일이 몇 장인지 볼까요?';
+  const greetingStarts = [0,890,1250,1590,2550,3060,3470,4020,4390,4750,5340,6350,6940,7430,7640,8060];
+  const openingStarts = {
+    scene18: [8830,9380,10230,10430,10610,11000,11590,12100,13150,13570,13790,14140,14670,14970],
+    scene19: [0,830,1110,1440,2520,2810,3430,4250,4510,4720,4980,5480,6240,6600,7090,7480],
+    first: [0,400,760,1220,2320,2610,2770,3690,4080],
+    scene1: [0,820,1090,1520,2100,2260,2440,2630,3420,3880,4340,4660,4820,5200,6140,6350,6620,6960],
+  };
+  let showingGreeting = false, openingEndedAt = 0;
+  player.addEventListener('ended', () => {
+    if (openingStarts[soundPlaying]) openingEndedAt = elapsed;
+  });
   const replies = {
-    scene18: ['scene18', [0,810,1100,1480,1850,2630,3060,3720,4030,4720,5230,5740,6010,6430]],
-    scene19: ['scene19', [0,360,760,1580,2280,2790,3100,3350,3710,4290,5050,5390,5820,6120]],
-    first: ['first', [0,470,900,1330,1820,2080,2300,2990,3350]],
     scene14: ['scene14', [0,1020,1320,1780,2220,2700,3430,4330,4670,4850,5110,5620]],
     scene3: ['scene3', [0,470,880,1120,1630,2310,2620,2910]],
     sorted: ['dot/sorted', [0,330,550,1120,1740,2050,2390,2700]],
@@ -182,6 +192,8 @@
   };
   function speak(n) {
     dash?.finishCaption();
+    showingGreeting = false;
+    openingEndedAt = 0;
     if (tourIndex >= 0 || !stage.hidden) {
       const dot = typeof n === 'string' && n.startsWith('dot/');
       const name = dot ? '도트' : '대시';
@@ -199,18 +211,28 @@
     soundPlaying = n;
     player.pause();
     labelVoice();
+    if (openingStarts[n]) line.textContent = speech[n];
     if (!n || player.muted) return;
     const file = typeof n === 'number' ? String(n).padStart(2, '0') : 'guide/' + n;
-    const version = typeof n === 'string' ? '?v=roomtalk1' : '';
+    const version = openingStarts[n] ? '?v=story1' : typeof n === 'string' ? '?v=roomtalk1' : '';
     player.src = 'audio/dash/' + file + '.mp3' + version;
     player.play().catch(error => {
       if (playback !== request || player.muted || document.hidden) return;
       if (tourIndex >= 0) return retryTip();
       if (error.name === 'AbortError') return;
       dash?.finishCaption();
+      if (showingGreeting) {
+        showingGreeting = false;
+        line.textContent = speech.scene18;
+      }
       voice.textContent = '음성 다시 시도';
       if (stage.hidden) lastCoachStep = null;
     });
+    if (dash && openingStarts[n]) {
+      showingGreeting = n === 'scene18';
+      if (showingGreeting) dash.showCaption(line, greeting, greetingStarts);
+      else dash.showCaption(line, speech[n], openingStarts[n]);
+    }
   }
   function speaking() {
     stage.classList.toggle('speaking', !player.paused && !player.muted && !player.ended);
@@ -751,15 +773,15 @@
   function revealOrder() {
     cue = 2;
     elapsed = 0;
-    order.querySelector('strong').textContent = '내가 먼저예요!';
-    order.querySelector('.sample-lead span').textContent = '2가 5보다 작으니까 나부터 시작해요';
+    order.querySelector('strong').textContent = '우리가 먼저예요!';
+    order.querySelector('.sample-lead span').textContent = '2가 5보다 작으니까 우리가 먼저 시작해요';
     tags.forEach((tag,i) => {
       tag.dataset.face = String.fromCodePoint(0x267f + example[i]);
       tag.querySelector('b').textContent = example[i];
     });
     tags[0].classList.add('first');
     if (!diceTable) practiceDice?.sound.dice(.48);
-    say('first');
+    speak('first');
     controls();
   }
 
@@ -1039,13 +1061,21 @@
     if (stage.hidden || current < 0) return;
     elapsed += Math.max(0, now - lastTime);
     lastTime = now;
+    if (showingGreeting && (player.muted || player.error || player.ended ||
+        player.currentTime * 1000 >= openingStarts.scene18[0] - 50)) {
+      showingGreeting = false;
+      dash.showCaption(line, speech.scene18, openingStarts.scene18);
+    }
     // 자동 장면에서는 음성이 끝나길 기다리되 로딩 실패로 멈추지 않게 한다.
-    const speakingNow = !player.muted && !player.paused && !player.ended && !player.error && elapsed < 15000;
+    const timeout = openingStarts[soundPlaying] ? 30000 : 15000;
+    const speakingNow = !player.muted && !player.paused && !player.ended && !player.error && elapsed < timeout;
     if (!cue) {
-      if (elapsed >= (inStart() ? 12000 : 8000) && !reminder && !speakingNow) help();
+      const wait = inStart() ? 12000 : 8000;
+      // 첫 안내가 길거나 버퍼링되어도 마지막 문장과 힌트 사이에 여유를 준다.
+      if (elapsed >= Math.max(wait, openingEndedAt + 3200) && !reminder && !speakingNow) help();
     } else if (clip() === ORDER) {
       if (cue === 1 && elapsed >= (practiceDice?.duration ?? 1450) + 50) revealOrder();
-      else if (cue === 2 && !speakingNow && elapsed >= 3900) return play(current + 1);
+      else if (cue === 2 && !speakingNow && elapsed >= Math.max(3900, openingEndedAt + 400)) return play(current + 1);
     } else if (clip() === 15) {
       const wait = cue >= 5 ? lessons[cue-5][5] : [0,3260,3660,4070,3000][cue];
       if (elapsed > 750 && (player.paused || player.currentTime < .04)) dash?.finishCaption();
